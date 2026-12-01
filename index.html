@@ -1,0 +1,2284 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>MALHA FINA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #3a2c25; overflow: hidden; font-family: Calibri, 'Segoe UI', Arial, sans-serif; color: #1b2a24; }
+  canvas { display: block; }
+  canvas.glitch { animation: tranco .25s steps(2) 1; }
+  @keyframes tranco {
+    0% { transform: translate(0, 0); } 25% { transform: translate(-6px, 3px); }
+    50% { transform: translate(5px, -3px); } 75% { transform: translate(-3px, 0); } 100% { transform: translate(0, 0); }
+  }
+  #hud { position: fixed; inset: 0; pointer-events: none; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; }
+  /* vinheta: escurece as bordas da tela, foca o centro */
+  #hud::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.38) 100%); }
+  #tlabel { position: absolute; top: 6px; left: 0; right: 0; text-align: center; font-size: 11px; letter-spacing: 4px; opacity: .7; }
+  #time { position: absolute; top: 16px; left: 0; right: 0; text-align: center; font-size: 30px; font-weight: bold; letter-spacing: 2px; font-family: ui-monospace, Consolas, monospace; }
+  #clock { position: absolute; top: 52px; left: 0; right: 0; text-align: center; font-size: 13px; letter-spacing: 3px; color: #ffcc80; font-weight: bold; }
+  #best { position: absolute; top: 70px; left: 0; right: 0; text-align: center; font-size: 13px; opacity: .7; }
+  #speed { position: absolute; bottom: 14px; left: 16px; font-size: 22px; font-weight: bold; font-family: ui-monospace, Consolas, monospace; }
+  #speed.fast { color: #9ccc65; }
+  #air { position: absolute; bottom: 44px; left: 16px; font-size: 13px; letter-spacing: 2px; color: #9ccc65; font-weight: bold; }
+  #tag { position: absolute; top: calc(50% + 16px); left: 0; right: 0; text-align: center; font-size: 13px; }
+  #airpop { position: absolute; top: calc(50% - 36px); left: 0; right: 0; text-align: center; font-size: 18px; font-weight: bold; color: #9ccc65; opacity: 0; }
+  #cross { position: absolute; top: 50%; left: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; background: #fff; border-radius: 50%; box-shadow: 0 0 0 2px #000; }
+  #cross.hit { width: 12px; height: 12px; margin: -6px 0 0 -6px; background: none; border: 3px solid #e53935; box-sizing: border-box; box-shadow: none; }
+  #flash { position: absolute; inset: 0; background: #e53935; opacity: 0; }
+  #status { position: absolute; bottom: 14px; left: 0; right: 0; text-align: center; font-size: 24px; letter-spacing: 2px; font-weight: bold; }
+  #hp { color: #64b5f6; margin-right: 28px; }
+  #hp.blink { opacity: .35; }
+  #ammo { color: #ffca28; font-family: ui-monospace, Consolas, monospace; }
+  #ammo.low { color: #e53935; }
+  /* indicadores giram em volta do centro da tela; 0 rad = na frente, sentido horário */
+  .ring { position: absolute; top: 50%; left: 50%; width: 0; height: 0; }
+  #dmg { opacity: 0; }
+  #dmg::before { content: ''; position: absolute; left: -90px; top: -90px; width: 180px; height: 180px; border-radius: 50%; border-top: 8px solid #e53935; box-sizing: border-box; }
+  .warn::before { content: ''; position: absolute; left: -10px; top: -132px; border: 10px solid transparent; border-bottom: 16px solid #e53935; border-top: 0; }
+  #notice { position: absolute; top: 26%; left: 0; right: 0; text-align: center; opacity: 0; }
+  #notice > div:first-child { display: inline-block; font-size: 24px; font-weight: bold; letter-spacing: 3px; color: #c62828; border: 3px solid #c62828; padding: 2px 14px; transform: rotate(-3deg); background: rgba(255,255,255,.85); text-shadow: none; }
+  #notice .sub { font-size: 14px; letter-spacing: 1px; margin-top: 10px; }
+  #power { position: absolute; bottom: 50px; left: 0; right: 0; text-align: center; font-size: 15px; letter-spacing: 3px; font-weight: bold; color: #f48fb1; }
+  #decree { position: absolute; top: 16px; left: 16px; max-width: 380px; white-space: pre-line; font-size: 14px; line-height: 1.45; padding: 8px 12px; background: rgba(255,253,231,.95); color: #1b1b1b; border-left: 5px solid #c62828; text-shadow: none; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+  #decree.warn { border-left-color: #f9a825; }
+  #wlevel { position: absolute; bottom: 16px; right: 16px; font-size: 14px; font-weight: bold; }
+  #build { position: absolute; bottom: 38px; right: 16px; max-width: 420px; text-align: right; font-size: 12px; opacity: .9; }
+  #choice { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); min-width: 460px; padding: 16px 20px; background: rgba(246,242,232,.97); color: #1b2a24; text-shadow: none; border-left: 6px solid #c62828; box-shadow: 0 8px 30px rgba(0,0,0,.45); }
+  #choice .ttl { font-size: 22px; font-weight: bold; letter-spacing: 3px; color: #c62828; margin-bottom: 10px; }
+  #choice .opt { display: grid; grid-template-columns: 34px 1fr auto; column-gap: 10px; align-items: baseline; padding: 8px 0; border-top: 1px solid #d8d1c0; font-size: 16px; }
+  #choice .opt b { font-size: 22px; color: #c62828; text-align: center; border: 2px solid #c62828; border-radius: 4px; grid-row: span 2; align-self: center; }
+  #choice .opt span { grid-column: 2; font-size: 13px; opacity: .8; }
+  #choice .opt i { grid-row: 1; grid-column: 3; font-size: 12px; opacity: .7; }
+  #choice .hint { margin-top: 10px; font-size: 12px; opacity: .7; }
+  #career, #goals { font-size: 14px; min-height: 1.5em; }
+  #overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(246,242,232,.94); color: #1b2a24; text-align: center; line-height: 1.7; text-shadow: none; }
+  #overlay h1 { font-size: 52px; margin: 0 0 14px; letter-spacing: 8px; color: #c62828; border: 5px solid #c62828; padding: 2px 22px; transform: rotate(-4deg); }
+  #overlay p { margin: 0; font-size: 15px; }
+  #cause { font-size: 14px; min-height: 1.7em; white-space: pre; text-align: left; line-height: 1.5; font-family: ui-monospace, Consolas, monospace; color: #1b1b1b; }
+  #delta { font-size: 15px; min-height: 1.7em; }
+  .lore { color: #217346; font-weight: bold; }
+  .c-nf { color: #ef6c00; font-weight: bold; } .c-fiscal { color: #1a237e; font-weight: bold; } .c-dof { color: #424242; font-weight: bold; }
+  .c-multa { color: #e53935; font-weight: bold; } .c-cred { color: #b7791f; font-weight: bold; } .c-cert { color: #1565c0; font-weight: bold; }
+  .hidden { display: none !important; }
+</style>
+<script type="importmap">
+  { "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  } }
+</script>
+</head>
+<body>
+<div id="hud">
+  <div id="tlabel">TEMPO DE SERVIÇO</div>
+  <div id="time">0.000</div>
+  <div id="clock">17:57:00</div>
+  <div id="best"></div>
+  <div id="air" class="hidden"></div>
+  <div id="speed"></div>
+  <div id="tag"></div>
+  <div id="airpop">x2</div>
+  <div id="cross"></div>
+  <div id="flash"></div>
+  <div id="status"><span id="hp"></span><span id="ammo"></span></div>
+  <div id="dmg" class="ring"></div>
+  <div id="warns"></div>
+  <div id="notice"></div>
+  <div id="power"></div>
+  <div id="decree" class="hidden"></div>
+  <div id="wlevel"></div>
+  <div id="build"></div>
+  <div id="choice" class="hidden"><div class="ttl">PATCH DISPONÍVEL</div><div class="opts"></div><div class="hint">escolha com 1, 2 ou 3 · o expediente está pausado</div></div>
+  <div id="overlay">
+    <h1 id="title">MALHA FINA</h1>
+    <p id="cause"></p>
+    <p id="delta"></p>
+    <p id="career"></p>
+    <p id="goals"></p>
+    <p id="msg">clique para jogar</p>
+    <p class="lore">17h57. você é o sistema que calcula os impostos da firma, e o governo mudou a regra de novo.</p>
+    <p class="lore">ninguém explicou como calcula. aguente até o fim do expediente. depois, aguente mais.</p>
+    <p>WASD move · espaço pula (segure para emendar) · R reinicia · 1 2 3 escolhem o patch</p>
+    <p>segurar o mouse: rajada · clique rápido: tiro concentrado, que <b>devolve</b> multas</p>
+    <p><span class="c-nf">notas fiscais</span> correm até você · o <span class="c-fiscal">fiscal</span> aplica <span class="c-multa">multas</span> · o <span class="c-dof">Diário Oficial</span> publica mais notas: derrube primeiro</p>
+    <p><span class="c-cred">créditos</span> são munição e atualizam o sistema · <span class="c-cert">certidão negativa</span> recupera vida · cair da planilha mata</p>
+    <p><b>decretos</b> mudam as regras no meio do expediente: leia o quadro no canto, você tem 5 s</p>
+    <p id="fxmode">V: efeitos reduzidos</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------------------------------------------------------------------------
+// AJUSTE AQUI. Quase todo o "feel" do jogo sai destes números.
+// ---------------------------------------------------------------------------
+const CFG = {
+  // movimento (modelo do Quake: atrito no chão, aceleração limitada no ar)
+  maxSpeed: 9,        // velocidade de corrida no chão (m/s)
+  accel: 10,          // quão rápido chega na maxSpeed
+  friction: 6,        // atrito no chão
+  stopSpeed: 2,       // abaixo disso o atrito freia mais forte
+  airCap: 0.9,        // teto de ganho por frame no ar: é o que permite o strafe aéreo
+  gravity: 24,
+  jumpSpeed: 8,
+  sensitivity: 0.0022,
+  eyeHeight: 1.7,
+  fallDeathY: -14,    // abaixo disso, morreu caindo (despencou da pilha de processos)
+
+  // arma
+  tapTime: 0.14,      // soltar antes disso = tiro concentrado; depois = rajada
+  streamSpread: 0.012,
+  burstSpread: 0.07,
+  burstCooldown: 0.22,
+  streamRate: 0.055,      // segundos entre tiros da rajada (base, antes dos patches)
+  burstPellets: 10,       // grampos do tiro concentrado (base)
+
+  // patches: juntar créditos abre "PATCH DISPONÍVEL" (o jogo pausa) e você escolhe 1 de 3 com as teclas 1, 2, 3.
+  // As ofertas saem de uma semente própria: mesmas escolhas, mesmas ofertas. Dano não tira patch.
+  patchFirst: 10,         // créditos para o primeiro patch (custo: 10, 18, 26, 34... cumulativo 10, 28, 54, 88, 130)
+  patchStep: 8,           // cada patch seguinte custa isso a mais
+  patchSeed: 4242,
+  patchChoices: 3,
+  upgrades: [
+    { id: 'cadencia',    name: 'Cadência',          desc: 'rajada 20% mais rápida',             max: 3 },
+    { id: 'grampos',     name: 'Rajada dupla',      desc: '+1 grampo por tiro da rajada',       max: 2 },
+    { id: 'concentrado', name: 'Concentrado largo', desc: '+6 grampos no tiro concentrado',     max: 3 },
+    { id: 'ima',         name: 'Ímã',               desc: 'créditos vêm de 60% mais longe',     max: 2 },
+    { id: 'pisao',       name: 'Pisão em área',     desc: 'o pisão esmaga quem está em volta',  max: 2 },
+    { id: 'explode',     name: 'Multa explosiva',   desc: 'multa devolvida explode em área',    max: 2 },
+    { id: 'pulo',        name: 'Pulo duplo',        desc: 'mais um pulo no ar',                 max: 1 },
+    { id: 'certidao',    name: 'Certidão extra',    desc: '+1 vida máxima (e cura 1)',          max: 2 },
+    { id: 'creditos',    name: 'Crédito presumido', desc: 'créditos valem 50% mais',            max: 2 },
+    { id: 'lobby',       name: 'Lobby',             desc: 'decretos duram 30% menos',           max: 2 },
+    { id: 'cafe',        name: 'Café',              desc: '+10% de velocidade no chão',         max: 2 },
+    { id: 'advogado',    name: 'Advogado',          desc: '+1 s de invulnerabilidade no dano',  max: 2 },
+  ],
+  upCadencia: 0.8,        // multiplicador da cadência por nível
+  upGrampos: 1,
+  upConcentrado: 6,
+  upIma: 0.6,
+  upPisaoRadius: 3.5,     // raio do pisão em área por nível
+  upExplodeRadius: 4,     // raio da explosão da multa devolvida por nível
+  upCreditos: 0.5,
+  upLobby: 0.7,           // duração dos decretos multiplica por isso por nível
+  upCafe: 0.1,
+  upAdvogado: 1,
+
+  // carreira: o cargo sobe pelo recorde de tempo (fica salvo). Só título: não dá poder.
+  careerRanks: [[0, 'Estagiário'], [45, 'Assistente Fiscal'], [90, 'Analista Jr.'], [135, 'Analista Pleno'], [180, 'Analista Sênior'], [240, 'Coordenador'], [300, 'Gerente'], [420, 'Diretor Tributário'], [600, 'Sócio']],
+  // metas: ficam salvas quando cumpridas. stat: o que é medido na partida; need: quanto precisa
+  goals: [
+    { id: 'devolve5',  text: 'devolver 5 multas numa partida',        stat: 'reflects',   need: 5 },
+    { id: 'pisao20',   text: 'esmagar 20 notas com o pisão',          stat: 'stomps',     need: 20 },
+    { id: 'obrigacao', text: 'entregar uma obrigação acessória',      stat: 'quests',     need: 1 },
+    { id: 'dof3',      text: 'derrubar 3 Diários Oficiais numa partida', stat: 'generators', need: 3 },
+    { id: 'seis',      text: 'chegar às 18:00',                       stat: 'time',       need: 180 },
+    { id: 'semdano',   text: 'passar 60 s sem levar dano',            stat: 'noDamage',   need: 60 },
+    { id: 'docs500',   text: 'processar 500 documentos numa partida', stat: 'kills',      need: 500 },
+    { id: 'build8',    text: 'montar uma build com 8 patches',        stat: 'patches',    need: 8 },
+  ],
+  xpPerOrb: 1,            // créditos para o próximo patch por moeda coletada
+
+  // rebater: o tiro concentrado acerta o projétil do atirador e devolve para ele
+  reflectHitRadius: 0.6,  // folga extra para acertar o projétil com o concentrado
+  reflectSpeed: 32,
+  reflectDamage: 10,      // mata atirador na hora; tira 10 do gerador
+  reflectOrbMult: 2,      // abate por projétil devolvido rende o dobro de orbes
+
+  // pisão: cair em cima de um inimigo esmaga e devolve o pulo
+  stompMinAbove: 0.45,    // centro do corpo acima do centro do inimigo por pelo menos isso, caindo
+  stompBounce: 9,
+  stompGeneratorDamage: 5,
+  airKillOrbMult: 2,      // abate com o pé fora do chão rende o dobro de orbes
+
+  // power-ups: nascem em hora e lugar fixos (dá para decorar a rota), duram pouco no chão
+  powerupFirst: 40,       // primeiro aos N s
+  powerupEvery: 45,
+  powerupLife: 15,        // some se ninguém pegar
+  powerupPickRadius: 1.6,
+  powerupOrder: ['liminar', 'lag', 'anistia'],
+  powerupSpots: [[0, 0], [16, 0], [-8, 14], [-8, -14], [0, 20], [-18, 4]],
+  liminarTime: 6,         // LIMINAR: imune por alguns segundos
+  lagTime: 5,             // PRORROGAÇÃO: inimigos e projéteis andam em câmera lenta
+  lagScale: 0.35,
+  // ANISTIA: instantâneo, perdoa (mata) todas as notas fiscais da arena; elas rendem créditos
+
+  // decretos: o governo muda as regras no meio da partida. Diferente da vida real, cada um é
+  // anunciado com contagem e eles vêm sempre na mesma ordem (dá para aprender o malabarismo).
+  // rules: multiplicadores que valem enquanto o decreto está em vigor. quest: obrigação com prazo.
+  decreeFirst: 25,        // primeiro decreto entra em vigor aos N s
+  decreeEvery: 30,        // um novo a cada N s (contando do início do anterior)
+  decreeWarn: 5,          // aviso antes de entrar em vigor
+  decrees: [
+    { title: 'IN RFB nº 2.317',          text: 'a alíquota da rajada dobra',                          dur: 20, rules: { streamCost: 2 } },
+    { title: 'PORTARIA CONJUNTA nº 41',  text: 'incentivo só para abate em solo; no ar não conta mais', dur: 20, rules: { airMult: 1, groundMult: 2 } },
+    { title: 'OBRIGAÇÃO ACESSÓRIA',      text: 'entregue os créditos antes do prazo ou leve multa',   dur: 15, quest: 12 },
+    { title: 'DECRETO nº 11.999',        text: 'créditos passam a valer metade',                       dur: 20, rules: { orbValue: 0.5 } },
+    { title: 'NOVA REGRA DE RATEIO',     text: 'rajada suspensa; tiro concentrado isento',             dur: 15, rules: { streamCost: Infinity, burstCost: 0 } },
+    { title: 'MEDIDA PROVISÓRIA',        text: 'gravidade reduzida (vale por 120 dias, ou 20 segundos)', dur: 20, rules: { gravity: 0.55 } },
+    { title: 'EFEITO RETROATIVO',        text: 'as notas ficam 30% mais rápidas',                      dur: 20, rules: { enemySpeed: 1.3 } },
+  ],
+  powerupHeight: 1.2,
+  powerupBeamHeight: 40,
+  powerupBeamOpacity: 0.35,
+  powerupColors: { liminar: 0xd81b60, lag: 0x8e24aa, anistia: 0x00acc1 },
+  shotSpeed: 70,
+  shotLife: 1.2,
+  shotRadius: 0.18,
+
+  // arena e inimigos
+  arenaHalfW: 23,         // a arena é uma folha A4: 46 x 64 m
+  arenaHalfD: 32,
+  enemyRadius: 0.7,
+  enemyBaseSpeed: 5,
+  enemySpeedGain: 0.025,  // por segundo de partida
+  enemyMaxSpeed: 8.5,
+  enemyMax: 220,          // teto de inimigos vivos (desempenho)
+  seed: 1337,             // semente fixa: as ondas vêm sempre na mesma ordem
+
+  // tabela de ondas: t = segundo da partida. swarm/shooter/generator = quantos.
+  // split = de quantas direções o enxame vem (espalhadas igualmente em volta).
+  // A direção base de cada onda sai da semente; atiradores nascem do lado oposto, geradores de lado.
+  // Cada onda tem uma ideia: apresentar um inimigo, cercar, misturar papéis.
+  waves: [
+    { t: 0.5, swarm: 4,               name: 'FECHAMENTO DO MÊS',         sub: 'as notas chegaram' },
+    { t: 3.5, swarm: 5,               name: 'NOTAS EM LOTE',       sub: 'o ERP sincronizou tudo de uma vez' },
+    { t: 6.5, swarm: 6, split: 2,     name: 'DEVOLUÇÕES',         sub: 'dos dois lados' },
+    { t: 10,  swarm: 7,               name: 'NOTA COMPLEMENTAR',   sub: 'faltou um centavo' },
+    { t: 13,  swarm: 8, split: 2,     name: 'CARTA DE CORREÇÃO',       sub: 'corrigindo a correção' },
+    { t: 17,  shooter: 1,             name: 'FISCALIZAÇÃO',   sub: 'chegou o fiscal' },
+    { t: 20,  swarm: 6,               name: 'SPED',        sub: 'escrituração digital, entrega hoje' },
+    { t: 24,  swarm: 8, shooter: 1, split: 2, name: 'AUTUAÇÃO',      sub: 'o fiscal achou alguma coisa' },
+    { t: 29,  swarm: 10, split: 3,    name: 'REFORMA TRIBUTÁRIA',  sub: 'IBS + CBS + tudo o que já existia' },
+    { t: 34,  generator: 1,           name: 'DIÁRIO OFICIAL',         sub: 'publicaram uma norma nova às 17h' },
+    { t: 38,  swarm: 6,               name: 'REJEIÇÃO 539',        sub: 'duplicidade de NF-e' },
+    { t: 43,  swarm: 8, shooter: 2, split: 2, name: 'CRUZAMENTO DE DADOS',  sub: 'a Receita sabe' },
+    { t: 49,  swarm: 14, split: 4,    name: 'CERCO FISCAL',              sub: 'de todos os lados' },
+    { t: 55,  generator: 1, shooter: 1, name: 'NOVA PORTARIA',       sub: 'revoga a anterior, exceto no que não revoga' },
+    { t: 60,  swarm: 12, split: 2,    name: 'SUBSTITUIÇÃO TRIBUTÁRIA',       sub: 'quem paga é você' },
+    { t: 66,  shooter: 3, split: 3,   name: 'FORÇA-TAREFA',              sub: 'três fiscais' },
+    { t: 72,  swarm: 16, generator: 1, split: 4, name: 'PERÍODO DE TRANSIÇÃO', sub: 'as duas regras valem ao mesmo tempo' },
+    { t: 80,  swarm: 12, shooter: 2, split: 2, name: 'AUTO DE INFRAÇÃO', sub: 'com juros e correção' },
+    { t: 87,  generator: 2, split: 2, name: 'EDIÇÃO EXTRA',         sub: 'dois Diários Oficiais' },
+    { t: 92,  swarm: 20, split: 5,    name: 'FIM DO EXPEDIENTE',         sub: 'faltando um minuto' },
+  ],
+  // depois da tabela: repete a partir de waveLoopFrom, cada volta mais cheia e mais rápida,
+  // até a pressão vencer qualquer um (a partida tem que acabar)
+  waveLoopFrom: 10,
+  waveLoopGap: 5,         // pausa entre o fim de uma volta e o começo da outra (s)
+  waveLoopGrowth: 0.4,    // +40% de inimigos por volta
+  waveLoopTimeScale: 0.8, // intervalos entre ondas encolhem 20% por volta
+  spawnMin: 1.2,          // intervalo mínimo entre ondas (s)
+  waveSpread: 0.6,        // quão aberto vem cada grupo do enxame (rad)
+
+  fovBase: 95,
+  fovSpeedGain: 1.1,      // graus de FOV por m/s acima da maxSpeed
+
+  // atirador: mantém distância, circula e cospe um projétil lento mirado onde você está (sem prever)
+  shooterHp: 3,
+  shooterMaxCharging: 2,  // no máximo N atiradores carregando tiro ao mesmo tempo (os outros esperam)
+  shooterRadius: 0.9,
+  shooterSpeed: 5,
+  shooterRange: 15,       // distância que ele tenta manter
+  shooterRangeSlack: 3,   // folga antes de aproximar/afastar
+  shooterOrbit: 0.6,      // fração da velocidade usada para circular
+  shooterFireEvery: 2.4,
+  shooterWindup: 0.6,     // aviso antes do tiro (cresce e brilha)
+  shooterWindupScale: 0.5,// quanto cresce no aviso
+  shooterOrbs: 3,         // orbes ao morrer
+  enemyShotSpeed: 11,
+  enemyShotRadius: 0.35,
+  enemyShotLife: 5,
+  hitFlashTime: 0.06,     // inimigo pisca branco ao levar tiro sem morrer
+
+  // gerador: parado, aguenta muito e solta enxame até morrer. Prioridade de alvo.
+  generatorHp: 25,
+  generatorRadius: 1.4,
+  generatorInset: 9,      // nasce a esta distância da borda da folha
+  generatorEvery: 3,      // segundos entre partos
+  generatorBatch: 2,      // inimigos por parto
+  generatorFirstBirth: 2, // primeiro parto depois de N segundos
+  generatorPulse: 0.15,   // quanto incha no parto
+  generatorPulseTime: 0.3,
+  generatorOrbs: 6,
+
+  enemyColor: 0xef6c00,     // nota fiscal (cabeçalho laranja)
+  shooterColor: 0x1a237e,   // fiscal: azul-marinho
+  generatorColor: 0x424242, // Diário Oficial: cinza-jornal
+  enemyShotColor: 0xe53935, // multa: vermelho, cor exclusiva
+  reflectedColor: 0x217346, // multa devolvida: vira verde, agora é sua
+
+  // vida
+  maxHp: 3,
+  hurtInvuln: 1.0,        // invulnerável depois de levar dano (s)
+  hurtKnock: 11,          // empurrão horizontal ao levar dano (m/s), para longe do inimigo
+  hurtLift: 5,            // e para cima
+
+  // munição
+  ammoMax: 150,
+  ammoStart: 100,
+  ammoRegen: 2,           // por segundo; só existe para nunca travar de vez
+  ammoLowAt: 20,          // abaixo disso o número fica vermelho
+  burstAmmoCost: 6,       // o tiro concentrado gasta isso
+  streamAmmoCost: 0.5,    // cada tiro da rajada gasta isso (rajada cheia = 9 balas/s)
+
+  // orbes que os inimigos deixam: amarela = munição, verde (rara) = vida
+  ammoPerOrb: 6,
+  healthEveryKills: 25,   // a cada N abates, sai também uma orbe de vida (determinístico, sem sorte)
+  pickupComboWindow: 0.6, // pegar orbes em sequência sobe o tom do som
+  pickupComboStep: 0.06,
+  pickupComboMax: 12,
+  orbMax: 300,
+  orbRadius: 0.22,
+  orbScatter: 0.8,        // espalha as orbes em volta de onde o inimigo morreu
+  orbHeight: 0.5,
+  orbLife: 9,
+  orbBlinkTime: 2.5,      // pisca nos últimos N segundos
+  orbMagnetRadius: 5.5,   // a partir daqui a orbe vem até você
+  orbMagnetSpeed: 16,
+  orbPickRadius: 1.1,
+  orbBobAmp: 0.12,
+  orbBobSpeed: 4,
+  orbSpin: 3,
+  orbAmmoColor: 0xf9a825,   // crédito tributário: moeda dourada
+  orbHealthColor: 0x1565c0, // certidão negativa (vida)
+
+  // efeitos
+  particleMax: 600,       // tamanho do pool de partículas
+  particleCount: 14,      // partículas por inimigo morto
+  particleSpeed: 9,
+  particleLife: 0.5,
+  particleGravity: 20,
+  particleSize: 0.22,
+  hitMarkTime: 0.09,      // quanto a mira fica marcada depois de um abate
+  shakeKill: 0.18,        // "trauma" somado por abate (0..1)
+  shakeDeath: 1,
+  shakeDecay: 2.5,        // trauma perdido por segundo
+  shakeMove: 0.12,        // deslocamento máximo da câmera (m)
+  shakeRot: 0.025,        // rotação máxima da câmera (rad)
+  deathFlash: 0.55,       // opacidade inicial do clarão vermelho
+  deathFlashDecay: 1.2,
+  shakeHurt: 0.55,
+  hurtFlash: 0.3,
+  reducedShake: 0.2,      // modo de efeitos reduzidos (tecla V): multiplica tremida e clarões
+  reducedFlash: 0.3,
+
+  // indicadores na tela
+  dmgIndicatorTime: 0.8,  // arco vermelho apontando de onde veio o dano
+  warnDist: 18,           // projétil inimigo a menos disso e fora da vista ganha seta na borda
+  warnAngle: 0.8,         // "fora da vista" = mais que isso (rad) do centro da mira
+  warnMax: 6,
+  noticeTime: 2,          // aviso no meio da tela (novo recorde, efeitos reduzidos)
+
+  // história: fim de expediente no setor fiscal. O relógio começa aqui; 18:00 é a meta
+  clockStart: 17 * 3600 + 57 * 60,   // 17:57:00
+  clockDeadline: 18 * 3600,          // 18:00: fim do expediente
+  // nomes que a mira mostra (sorteio só visual, não mexe na semente)
+  enemyNames: {
+    swarm: ['NF-e 000.418.227', 'NFS-e (layout novo)', 'CT-e', 'NFC-e', 'nota de devolução', 'nota complementar', 'carta de correção', 'NF-e (rejeição 539)'],
+    shooter: ['auditor fiscal', 'fiscal da SEFAZ', 'malha fiscal eletrônica'],
+    generator: ['Diário Oficial da União', 'Diário Oficial do Estado', 'edição extra'],
+  },
+  tagAngle: 0.08,         // rad: inimigo tão perto assim do centro da mira ganha nome na tela
+  tagDist: 45,
+  airPopTime: 0.35,       // "x2" na mira a cada abate com bônus
+  fastMargin: 1,          // velocímetro acende acima de maxSpeed + isso (só pulando emendado)
+
+  // visual. Tema: miniatura numa mesa de escritório no fim do expediente.
+  // A arena é uma planilha impressa em cima de uma pilha de processos; em volta, objetos gigantes.
+  wallColor: 0x3a2c25,    // parede do escritório; também a cor da névoa
+  fogNear: 80,
+  fogFar: 340,
+  stackHeight: 22,        // altura da pilha de processos (a mesa fica lá embaixo)
+  paperColor: '#f6f2e8',
+  sheetCols: 16,
+  sheetRows: 22,
+  sheetLine: '#cfc8b8',
+  sheetHeader: '#e4dfd2',
+  sheetText: '#5b6168',
+  sheetError: '#c62828',
+  sheetFillRate: 0.24,    // fração de células com algo escrito
+  sheetValues: ['R$ 1.234,56', 'R$ 0,01', '=SOMA(B2:B9)', '=PROCV(A2;Aliq;2)', '17%', '18%?', '12%', 'ICMS', 'PIS', 'COFINS', 'IBS', 'CBS', 'IPI', 'ISS', 'DIFAL', 'ST', 'CFOP 5102', 'NCM 8471', 'não mexer', 'conferir', '???', 'ver c/ contador', 'regra nova?', 'R$ 98.765,43'],
+  sheetErrors: ['#REF!', '#DIV/0!', '#N/D', '#VALOR!', '#NOME?'],
+  sheetTitle: 'APURAÇÃO_ICMS_v7_FINAL(2).xlsx',
+  deskColor: '#4e3020',
+  monitorX: -95,          // monitor fica de lado, virado para a arena
+  monitorZ: -120,
+  monitorTurn: 0.6,
+  shadowMapSize: 2048,
+  keyColor: 0xfff1dc,     // luz da luminária (faz as sombras na folha)
+  keyIntensity: 2.2,
+  windowColor: 0xff9a5a,  // pôr do sol pela janela
+  windowIntensity: 1.1,
+  hemiSky: 0xffe9d0,
+  hemiGround: 0x5a4030,
+  hemiIntensity: 1.0,
+  exposure: 1.0,
+  bloomStrength: 0,       // tema claro: sem bloom (0 desliga o passe)
+  bloomRadius: 0.5,
+  bloomThreshold: 0.9,
+  maxPixelRatio: 1.5,
+  floorLineWidth: 2,
+  shotColor: 0x37474f,    // grampos
+  particleColor: 0xef6c00,
+  hitFlashColor: 0xff1744,
+  glitchTime: 250,        // ms de tranco na tela ao levar dano (desliga com efeitos reduzidos)
+  // assets (montados com caixas; luz dá volume a eles, o chão e o céu não usam luz)
+  outlineColor: 0x5d4e3c,  // contorno dos papéis: separa o branco do papel do branco do chão
+  paperW: 1.0, paperH: 1.35, paperD: 0.05,   // nota fiscal
+  paperEdgeColor: 0xe8e0c8,
+  fiscalY: 0.92,           // altura do centro do fiscal (pés no chão)
+  skinColor: 0xe0b48a,
+  hairColor: 0x3e2723,
+  pantsColor: 0x263238,
+  clipboardColor: 0x8d6e63,
+  dofW: 2.6, dofD: 2.0,    // Diário Oficial: pilha de papel com a capa em pé, de frente para você
+  dofStackH: 1.0,
+  dofPageW: 2.2, dofPageH: 1.6,
+  dofSlabs: 6,
+  dofSideColor: 0xd9d9d0,
+  coinThickness: 0.07,     // crédito: moeda
+
+  // trilha: musiquinha de espera do 0800 que vai perdendo a calma (camadas entram com o tempo)
+  musicVolume: 0.45,
+  bpm: 100,
+  musicRoots: [73.42, 49, 65.41, 55],             // Ré, Sol, Dó, Lá: um compasso cada
+  musicChords: [[0, 3, 7, 10], [0, 4, 7, 10], [0, 4, 7, 11], [0, 4, 7, 10]],   // Dm7 G7 C7M A7
+  musicWaves: { bass: 'triangle', arp: 'sine' },
+  musicBassGain: 0.3,
+  musicArpGain: 0.12,
+  musicArpDur: 0.2,
+  musicArpEvery: 2,       // arpejo a cada N semicolcheias
+  musicLayers: { arp: 0, hat: 15, kick: 30, snare: 60 },  // segundo da partida em que cada camada entra
+  musicLagCutoff: 500,    // PRORROGAÇÃO abafa a música
+  musicLookahead: 0.12,   // s de notas agendadas à frente
+  musicTickMs: 25,
+
+  // som (Web Audio sintetizado). noise = ruído filtrado; tone = oscilador com glissando
+  volume: 0.35,
+  sfxMinGap: 0.03,        // intervalo mínimo entre dois sons iguais (s)
+  sfxRefDist: 6,          // sons posicionais (carga, cuspe, onda, parto): volume cheio até aqui (m)
+  sfxRolloff: 0.3,        // quão rápido cai com a distância; baixo para ouvir do outro lado da arena
+  sfx: {
+    shot:   { kind: 'noise', freq: 2600, q: 1.4, gain: 0.10, dur: 0.045, jitter: 0.2 },
+    burst:  { kind: 'noise', freq: 650,  q: 0.7, gain: 0.55, dur: 0.18,  jitter: 0.1 },
+    kill:   { kind: 'tone', wave: 'square',   from: 540, to: 120, gain: 0.12, dur: 0.09, jitter: 0.15 },
+    death:  { kind: 'tone', wave: 'sawtooth', from: 200, to: 28,  gain: 0.5,  dur: 0.8,  jitter: 0 },
+    record: { kind: 'tone', wave: 'triangle', from: 660, to: 1320, gain: 0.3, dur: 0.4,  jitter: 0 },
+    hurt:   { kind: 'tone', wave: 'square',   from: 320, to: 70,  gain: 0.35, dur: 0.25, jitter: 0.05 },
+    pickup: { kind: 'tone', wave: 'sine',     from: 900, to: 1500, gain: 0.12, dur: 0.06, jitter: 0.1 },
+    heal:   { kind: 'tone', wave: 'triangle', from: 500, to: 1000, gain: 0.3,  dur: 0.25, jitter: 0 },
+    dry:    { kind: 'noise', freq: 5000, q: 4, gain: 0.3, dur: 0.02, jitter: 0.1 },
+    charge: { kind: 'tone', wave: 'sawtooth', from: 120, to: 420, gain: 0.18, dur: 0.6,  jitter: 0.05 },
+    spit:   { kind: 'noise', freq: 500,  q: 3, gain: 0.8, dur: 0.15, jitter: 0.1 },
+    tink:   { kind: 'tone', wave: 'square',   from: 1800, to: 1200, gain: 0.08, dur: 0.04, jitter: 0.1 },
+    wave:   { kind: 'tone', wave: 'sawtooth', from: 60,   to: 140,  gain: 0.5,  dur: 0.5,  jitter: 0.03 },
+    birth:  { kind: 'noise', freq: 220, q: 6, gain: 1.4, dur: 0.3, jitter: 0.1 },
+    notice: { kind: 'tone', wave: 'triangle', from: 880, to: 880,  gain: 0.2,  dur: 0.15, jitter: 0 },
+    parry:  { kind: 'tone', wave: 'square',   from: 600, to: 2400, gain: 0.3,  dur: 0.18, jitter: 0.05 },
+    stomp:  { kind: 'tone', wave: 'sine',     from: 180, to: 50,   gain: 0.8,  dur: 0.2,  jitter: 0.1 },
+    levelup:   { kind: 'tone', wave: 'triangle', from: 440, to: 1760, gain: 0.35, dur: 0.35, jitter: 0 },
+    leveldown: { kind: 'tone', wave: 'sawtooth', from: 600, to: 150,  gain: 0.3,  dur: 0.35, jitter: 0 },
+    powerspawn: { kind: 'tone', wave: 'sine',    from: 300, to: 900,  gain: 0.5,  dur: 0.6,  jitter: 0 },
+    powerup:    { kind: 'tone', wave: 'square',  from: 300, to: 1500, gain: 0.3,  dur: 0.4,  jitter: 0 },
+    stamp:      { kind: 'noise', freq: 260, q: 0.8, gain: 2.2, dur: 0.14, jitter: 0.05 },   // carimbo
+  },
+};
+
+// ---------------------------------------------------------------------------
+// cena: servidor sob ataque. Neon com bloom, grade ciano, sol synthwave no horizonte.
+// ---------------------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, CFG.maxPixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = CFG.exposure;
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(CFG.wallColor);
+scene.fog = new THREE.Fog(CFG.wallColor, CFG.fogNear, CFG.fogFar);
+
+const camera = new THREE.PerspectiveCamera(CFG.fovBase, innerWidth / innerHeight, 0.05, CFG.fogFar + 60);
+camera.rotation.order = 'YXZ';
+
+// bloom: é o que faz o neon brilhar
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+if (CFG.bloomStrength > 0) composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), CFG.bloomStrength, CFG.bloomRadius, CFG.bloomThreshold));
+composer.addPass(new OutputPass());
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+
+// ---------------------------------------------------------------------------
+// cenário: miniatura numa mesa. Tudo é primitiva + textura desenhada em canvas.
+// Math.random aqui é só visual (não mexe na semente das ondas).
+// ---------------------------------------------------------------------------
+const MAX_ANISO = renderer.capabilities.getMaxAnisotropy();
+function sceneTex(w, h, draw, repeat = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = MAX_ANISO;
+  if (repeat !== 1) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
+  return t;
+}
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const HW = CFG.arenaHalfW, HD = CFG.arenaHalfD, DESK = -CFG.stackHeight;
+
+// luz: luminária (sombras na folha), pôr do sol pela janela, ambiente quente
+scene.add(new THREE.HemisphereLight(CFG.hemiSky, CFG.hemiGround, CFG.hemiIntensity));
+const keyLight = new THREE.DirectionalLight(CFG.keyColor, CFG.keyIntensity);
+keyLight.position.set(-30, 60, 25);
+keyLight.castShadow = true;
+keyLight.shadow.mapSize.set(CFG.shadowMapSize, CFG.shadowMapSize);
+Object.assign(keyLight.shadow.camera, { left: -HW - 6, right: HW + 6, top: HD + 6, bottom: -HD - 6, near: 1, far: 160 });
+keyLight.shadow.bias = -0.0005;
+keyLight.shadow.normalBias = 0.05;
+scene.add(keyLight);
+{
+  const win = new THREE.DirectionalLight(CFG.windowColor, CFG.windowIntensity);
+  win.position.set(0, 25, -120);
+  scene.add(win);
+}
+
+// a folha: planilha impressa, com título, cabeçalhos, valores, erros, marca-texto, café e caneta vermelha
+const sheetTex = sceneTex(1448, 2048, (g, W, H) => {
+  g.fillStyle = CFG.paperColor; g.fillRect(0, 0, W, H);
+  const mx = 50, top = 120, cols = CFG.sheetCols, rows = CFG.sheetRows;
+  const cw = (W - 2 * mx) / (cols + 0.6), ch = (H - top - 60) / (rows + 1);
+  const x0 = mx + cw * 0.6, y0 = top + ch;
+  // título e rodapé de impressão
+  g.fillStyle = '#3d3d3d'; g.font = 'bold 30px Calibri, Arial, sans-serif'; g.fillText(CFG.sheetTitle, mx, 70);
+  g.font = '22px Calibri, Arial, sans-serif'; g.fillStyle = '#777'; g.textAlign = 'right'; g.fillText('pág. 1 de 3 · impresso 17:52', W - mx, 70); g.textAlign = 'left';
+  // cabeçalhos
+  g.fillStyle = CFG.sheetHeader; g.fillRect(x0, top, cols * cw, ch); g.fillRect(mx, y0, cw * 0.6, rows * ch);
+  g.fillStyle = '#6b6b6b'; g.font = 'bold 26px Calibri, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let q = 0; q < cols; q++) g.fillText(String.fromCharCode(65 + q), x0 + q * cw + cw / 2, top + ch / 2);
+  for (let r = 0; r < rows; r++) g.fillText(String(r + 1), mx + cw * 0.3, y0 + r * ch + ch / 2);
+  // grade
+  g.strokeStyle = CFG.sheetLine; g.lineWidth = 2;
+  for (let q = 0; q <= cols; q++) { g.beginPath(); g.moveTo(x0 + q * cw, top); g.lineTo(x0 + q * cw, y0 + rows * ch); g.stroke(); }
+  for (let r = 0; r <= rows; r++) { g.beginPath(); g.moveTo(mx, y0 + r * ch); g.lineTo(x0 + cols * cw, y0 + r * ch); g.stroke(); }
+  g.beginPath(); g.moveTo(mx, top); g.lineTo(mx, y0 + rows * ch); g.moveTo(x0, top); g.lineTo(x0 + cols * cw, top); g.stroke();
+  // marca-texto amarelo numa linha
+  g.fillStyle = 'rgba(255, 235, 59, .45)'; g.fillRect(x0, y0 + 7 * ch + 6, cols * cw, ch - 12);
+  // valores
+  g.font = '24px Calibri, Arial, sans-serif'; g.textAlign = 'left';
+  for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
+    if (Math.random() > CFG.sheetFillRate) continue;
+    const err = Math.random() < 0.12;
+    g.fillStyle = err ? CFG.sheetError : CFG.sheetText;
+    g.fillText(pick(err ? CFG.sheetErrors : CFG.sheetValues), x0 + q * cw + 6, y0 + r * ch + ch / 2, cw - 12);
+  }
+  // mancha de café (anel)
+  g.strokeStyle = 'rgba(120, 72, 30, .35)'; g.lineWidth = 14;
+  g.beginPath(); g.arc(W * 0.72, H * 0.78, 110, 0.3, Math.PI * 1.85); g.stroke();
+  g.strokeStyle = 'rgba(120, 72, 30, .15)'; g.lineWidth = 30;
+  g.beginPath(); g.arc(W * 0.72, H * 0.78, 100, 0, Math.PI * 2); g.stroke();
+  // caneta vermelha: círculo numa célula e anotação
+  g.strokeStyle = '#d32f2f'; g.lineWidth = 6;
+  g.beginPath(); g.ellipse(x0 + 4.5 * cw, y0 + 13.5 * ch, cw * 0.9, ch * 0.7, -0.1, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = '#d32f2f'; g.font = 'italic bold 44px "Segoe Print", "Comic Sans MS", cursive';
+  g.fillText('regra nova?!', x0 + 5.6 * cw, y0 + 12.4 * ch);
+  g.fillText('???', x0 + 11 * cw, y0 + 3.5 * ch);
+});
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(HW * 2, HD * 2), new THREE.MeshLambertMaterial({ map: sheetTex }));
+floor.rotation.x = -Math.PI / 2;
+floor.receiveShadow = true;
+scene.add(floor);
+
+// pilha de processos debaixo da folha (meio torta), com as bordas das páginas
+const pagesSideTex = sceneTex(256, 256, (g, W, H) => {
+  g.fillStyle = '#eeeae0'; g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += 3) { g.fillStyle = Math.random() < 0.5 ? '#d8d2c4' : '#c9c2b2'; g.fillRect(0, y, W, 1); }
+  for (let y = 0; y < H; y += 40 + Math.floor(Math.random() * 30)) { g.fillStyle = pick(['#8d6e63', '#5d7f99', '#a1887f']); g.fillRect(0, y, W, 6); }  // capas de pasta
+}, 4);
+{
+  const blocks = 4, bh = CFG.stackHeight / blocks;
+  for (let i = 0; i < blocks; i++) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(HW * 2 + 0.4 + i * 0.6, bh, HD * 2 + 0.4 + i * 0.5),
+      new THREE.MeshLambertMaterial({ map: pagesSideTex })
+    );
+    m.position.set((i % 2 ? 0.6 : -0.4), -0.05 - bh * (i + 0.5), (i % 2 ? -0.5 : 0.3));
+    m.rotation.y = (i % 2 ? 0.012 : -0.008);
+    scene.add(m);
+  }
+}
+
+// mesa de madeira lá embaixo
+const woodTex = sceneTex(512, 512, (g, W, H) => {
+  g.fillStyle = CFG.deskColor; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 90; i++) {
+    g.strokeStyle = Math.random() < 0.5 ? 'rgba(25, 12, 5, .35)' : 'rgba(130, 90, 60, .18)';
+    g.lineWidth = 1 + Math.random() * 3;
+    const y = Math.random() * H;
+    g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= W; x += 32) g.lineTo(x, y + Math.sin(x * 0.02 + i) * 6);
+    g.stroke();
+  }
+}, 8);
+{
+  const desk = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: woodTex }));
+  desk.rotation.x = -Math.PI / 2;
+  desk.position.y = DESK;
+  scene.add(desk);
+}
+
+// objetos gigantes em volta
+const propMat = (color, map) => new THREE.MeshLambertMaterial(map ? { map } : { color });
+function prop(geo, mat, x, y, z, ry = 0, rx = 0, rz = 0) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z); m.rotation.set(rx, ry, rz);
+  scene.add(m);
+  return m;
+}
+// caneca de café
+{
+  const mugTex = sceneTex(1024, 256, (g, W, H) => {
+    g.fillStyle = '#fafafa'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#c62828'; g.font = 'bold 54px Arial'; g.textAlign = 'center';
+    g.fillText('MELHOR CONTADOR', W * 0.25, 110); g.fillText('DO MUNDO', W * 0.25, 175);
+    g.fillStyle = '#1565c0'; g.fillText('SEXTOU?', W * 0.75, 140);
+  });
+  const x = 62, z = -28;
+  prop(new THREE.CylinderGeometry(12, 11, 34, 40), [propMat(0, mugTex), propMat(0xfafafa), propMat(0xfafafa)], x, DESK + 17, z, 2.4);
+  prop(new THREE.CircleGeometry(11.2, 40), propMat(0x3b2416), x, DESK + 31.5, z, 0, -Math.PI / 2);
+  prop(new THREE.TorusGeometry(8, 2.4, 12, 24, Math.PI), propMat(0xfafafa), x + 12, DESK + 17, z, 0, 0, -Math.PI / 2);
+}
+// monitor com a planilha travada
+{
+  const scrTex = sceneTex(1024, 600, (g, W, H) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#217346'; g.fillRect(0, 0, W, 54);
+    g.fillStyle = '#fff'; g.font = 'bold 24px Calibri, Arial'; g.fillText(CFG.sheetTitle + ' - Excel (Não Respondendo)', 18, 35);
+    g.strokeStyle = '#e0e0e0'; g.lineWidth = 1;
+    for (let x = 0; x < W; x += 80) { g.beginPath(); g.moveTo(x, 54); g.lineTo(x, H); g.stroke(); }
+    for (let y = 54; y < H; y += 26) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 54, W, H - 54);
+    // caixa de erro
+    g.fillStyle = '#f0f0f0'; g.fillRect(W / 2 - 300, H / 2 - 120, 600, 240);
+    g.strokeStyle = '#888'; g.strokeRect(W / 2 - 300, H / 2 - 120, 600, 240);
+    g.fillStyle = '#c62828'; g.beginPath(); g.arc(W / 2 - 230, H / 2 - 20, 34, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 48px Arial'; g.textAlign = 'center'; g.fillText('×', W / 2 - 230, H / 2 - 4);
+    g.textAlign = 'left'; g.fillStyle = '#1b1b1b'; g.font = '26px Calibri, Arial';
+    g.fillText('Regra de cálculo não encontrada.', W / 2 - 170, H / 2 - 40);
+    g.fillText('A norma foi alterada. Consulte o', W / 2 - 170, H / 2 - 6);
+    g.fillText('Diário Oficial de hoje. (erro 539)', W / 2 - 170, H / 2 + 28);
+    g.fillStyle = '#e0e0e0'; g.fillRect(W / 2 + 160, H / 2 + 62, 110, 40);
+    g.fillStyle = '#1b1b1b'; g.fillText('OK', W / 2 + 196, H / 2 + 90);
+  });
+  // monitor de lado, virado para a arena, sem tapar a janela do fundo
+  const mon = new THREE.Group();
+  mon.position.set(CFG.monitorX, DESK, CFG.monitorZ);
+  mon.rotation.y = CFG.monitorTurn;
+  scene.add(mon);
+  const part = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); mon.add(m); return m; };
+  const z = 0;
+  part(new THREE.BoxGeometry(160, 92, 5), propMat(0x1c1c1c), 0, 78, z);
+  part(new THREE.PlaneGeometry(150, 84), new THREE.MeshBasicMaterial({ map: scrTex }), 0, 78, z + 2.6);
+  part(new THREE.BoxGeometry(10, 34, 6), propMat(0x262626), 0, 17, z - 2);
+  part(new THREE.BoxGeometry(46, 2, 26), propMat(0x262626), 0, 1, z - 2);
+  // post-it na moldura do monitor
+  const noteTex = sceneTex(256, 256, (g, W, H) => {
+    g.fillStyle = '#fff176'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1a237e'; g.font = 'bold 34px "Segoe Print", "Comic Sans MS", cursive';
+    g.fillText('NÃO MEXER', 20, 90); g.fillText('NA REGRA', 24, 140); g.fillText('(mudou)', 40, 200);
+  });
+  const note = part(new THREE.PlaneGeometry(22, 22), new THREE.MeshLambertMaterial({ map: noteTex }), 66, 112, z + 3);
+  note.rotation.z = 0.08;
+}
+// teclado
+{
+  const keysTex = sceneTex(1024, 360, (g, W, H) => {
+    g.fillStyle = '#2b2b2b'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#d9d9d9';
+    for (let r = 0; r < 5; r++) for (let q = 0; q < 15; q++) g.fillRect(14 + q * 66, 14 + r * 68, 56, 58);
+    g.fillRect(14 + 4 * 66, 14 + 4 * 68, 6 * 66 - 10, 58);   // espaço
+    g.fillStyle = '#555'; g.font = 'bold 26px Arial';
+    'QWERTYUIOP'.split('').forEach((k, i) => g.fillText(k, 34 + (i + 1) * 66, 66 + 68));
+    g.fillText('F5', 34 + 4 * 66, 66);
+  });
+  prop(new THREE.BoxGeometry(95, 5, 34), [propMat(0x2b2b2b), propMat(0x2b2b2b), propMat(0, keysTex), propMat(0x2b2b2b), propMat(0x2b2b2b), propMat(0x2b2b2b)], -58, DESK + 2.5, 40, 0.35);
+}
+// calculadora
+{
+  const calcTex = sceneTex(256, 384, (g, W, H) => {
+    g.fillStyle = '#212121'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#9ccc65'; g.fillRect(20, 20, W - 40, 70);
+    g.fillStyle = '#1b1b1b'; g.font = 'bold 40px monospace'; g.textAlign = 'right'; g.fillText('-0,01', W - 34, 72);
+    for (let r = 0; r < 5; r++) for (let q = 0; q < 4; q++) { g.fillStyle = q === 3 ? '#ef6c00' : '#9e9e9e'; g.fillRect(22 + q * 56, 112 + r * 52, 46, 42); }
+  });
+  prop(new THREE.BoxGeometry(24, 4, 36), [propMat(0x212121), propMat(0x212121), propMat(0, calcTex), propMat(0x212121), propMat(0x212121), propMat(0x212121)], 48, DESK + 2, 58, -0.3);
+}
+// grampeador
+prop(new THREE.BoxGeometry(44, 5, 11), propMat(0x37474f), -60, DESK + 2.5, -45, 0.5);
+prop(new THREE.BoxGeometry(42, 6, 10), propMat(0xb71c1c), -60, DESK + 8, -45, 0.5, 0, 0.04);
+// canetas
+prop(new THREE.CylinderGeometry(1.4, 1.4, 62, 12), propMat(0x1e3a8a), 20, DESK + 1.4, 78, 0.4, 0, Math.PI / 2);
+prop(new THREE.CylinderGeometry(1.4, 1.4, 58, 12), propMat(0xc62828), 32, DESK + 1.4, 84, 0.1, 0, Math.PI / 2);
+// carimbo
+{
+  const x = -34, z = 74;
+  prop(new THREE.BoxGeometry(20, 4, 13), propMat(0x5d4037), x, DESK + 2, z);
+  prop(new THREE.CylinderGeometry(3, 4, 16, 16), propMat(0x8d6e63), x, DESK + 12, z);
+  prop(new THREE.SphereGeometry(5, 16, 12), propMat(0x8d6e63), x, DESK + 22, z);
+}
+// post-its na mesa
+[['#fff176', 'ligar pro', 'contador!!', -38, 8, 0.3], ['#f48fb1', 'IN nova??', 'saiu hoje', 50, 12, -0.4], ['#a5d6a7', 'prazo:', 'ONTEM', -12, -62, 0.15]].forEach(([bg, l1, l2, x, z, ry]) => {
+  const t = sceneTex(256, 256, (g, W, H) => {
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#1a237e'; g.font = 'bold 40px "Segoe Print", "Comic Sans MS", cursive';
+    g.fillText(l1, 20, 100); g.fillText(l2, 20, 160);
+  });
+  prop(new THREE.PlaneGeometry(20, 20), new THREE.MeshLambertMaterial({ map: t }), x < 0 ? x - HW : x + HW, DESK + 0.05, z * 1.4, ry, -Math.PI / 2);
+});
+// parede com janela no pôr do sol
+{
+  const winTex = sceneTex(1024, 512, (g, W, H) => {
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#4a3a7a'); sky.addColorStop(0.45, '#e0607a'); sky.addColorStop(0.75, '#ffa95e'); sky.addColorStop(1, '#ffd27a');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(W * 0.62, H * 0.74, 46, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#2b1f33';                                    // prédios
+    for (let x = 0; x < W; x += 34 + Math.floor(Math.random() * 30)) {
+      const h = 60 + Math.random() * 170, w = 30 + Math.random() * 50;
+      g.fillRect(x, H - h, w, h);
+      g.fillStyle = '#ffd27a';
+      for (let wy = H - h + 10; wy < H - 10; wy += 16) for (let wx = x + 5; wx < x + w - 6; wx += 10) if (Math.random() < 0.25) g.fillRect(wx, wy, 4, 6);
+      g.fillStyle = '#2b1f33';
+    }
+    g.fillStyle = '#3a2c25'; g.fillRect(W / 2 - 8, 0, 16, H); g.fillRect(0, H / 2 - 6, W, 12);   // caixilho
+  });
+  prop(new THREE.PlaneGeometry(900, 400), propMat(CFG.wallColor), 0, DESK + 160, -260);
+  prop(new THREE.PlaneGeometry(320, 160), new THREE.MeshBasicMaterial({ map: winTex, fog: false, toneMapped: false }), 0, DESK + 150, -258);
+}
+
+// papéis: textura desenhada em canvas para cada tipo de inimigo
+function paperTexture(fill, band, title, lines, ink) {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 170;
+  const g = c.getContext('2d');
+  g.fillStyle = fill; g.fillRect(0, 0, 128, 170);
+  g.fillStyle = band; g.fillRect(0, 0, 128, 30);
+  g.fillStyle = '#ffffff'; g.font = 'bold 17px Arial, sans-serif'; g.textAlign = 'center';
+  g.fillText(title, 64, 21, 120);
+  g.fillStyle = ink;
+  for (let i = 0; i < lines; i++) g.fillRect(12, 44 + i * 12, 70 + (i * 37) % 34, 4);
+  // código de barras no rodapé
+  for (let x = 12; x < 116; x += 3 + (x * 7) % 4) g.fillRect(x, 146, 1 + (x % 3), 16);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+// ---------------------------------------------------------------------------
+// estado
+// ---------------------------------------------------------------------------
+const pos = new THREE.Vector3();   // pés do jogador
+const vel = new THREE.Vector3();
+let yaw = 0, pitch = 0, onGround = true;
+
+const keys = Object.create(null);
+let state = 'menu';                // menu | playing | dead
+let locked = false;
+let time = 0;
+let best = 0;
+try { best = parseFloat(localStorage.getItem('enxame.best')) || 0; } catch (e) {}
+
+let mouseHeld = false, mouseDownAt = 0, streamTimer = 0, burstReady = 0;
+let hp = CFG.maxHp, invuln = 0, ammo = CFG.ammoStart, kills = 0;
+let xp = 0, patches = 0, granted = 0;          // créditos para o próximo patch, patches escolhidos, patches liberados
+let jumpPressed = false, airJumps = 0;         // pulo duplo
+const UP = {};                                 // nível de cada patch nesta partida
+function resetUp() { for (const u of CFG.upgrades) UP[u.id] = 0; }
+resetUp();
+const maxHp = () => CFG.maxHp + UP.certidao;
+const nextCost = () => CFG.patchFirst + granted * CFG.patchStep;
+// o que a partida mede para as metas
+const stats = { reflects: 0, stomps: 0, quests: 0, generators: 0, noDmgSince: 0 };
+let nextSpawn = 0;
+let rngState = CFG.seed;
+
+const shots = [];
+const enemies = [];
+
+// ---------------------------------------------------------------------------
+// assets: caixas com texturas desenhadas em canvas; material com luz para ter volume
+// ---------------------------------------------------------------------------
+const lit = opts => new THREE.MeshLambertMaterial(opts);
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+const outlineMat = new THREE.LineBasicMaterial({ color: CFG.outlineColor });
+const flashMat = new THREE.MeshBasicMaterial({ color: CFG.hitFlashColor });
+
+// tiros (grampos)
+const shotGeo = new THREE.SphereGeometry(CFG.shotRadius, 8, 6);
+const shotMat = lit({ color: CFG.shotColor });
+
+// nota fiscal: frente e verso impressos, bordas cor de papel, contorno escuro
+const notaGeo = new THREE.BoxGeometry(CFG.paperW, CFG.paperH, CFG.paperD);
+const notaEdges = new THREE.EdgesGeometry(notaGeo);
+const paperEdgeMat = lit({ color: CFG.paperEdgeColor });
+const notaFace = lit({ map: paperTexture('#fffdf2', hex(CFG.enemyColor), 'DANFE', 8, '#9e9e9e') });
+const notaMats = [paperEdgeMat, paperEdgeMat, paperEdgeMat, paperEdgeMat, notaFace, notaFace];
+function buildNota() {
+  const m = new THREE.Mesh(notaGeo, notaMats);
+  m.add(new THREE.LineSegments(notaEdges, outlineMat));
+  return m;
+}
+
+// fiscal: bonequinho de terno com crachá, gravata e prancheta
+const suitFront = lit({ map: canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = hex(CFG.shooterColor); g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffffff';                                   // camisa
+  g.beginPath(); g.moveTo(40, 0); g.lineTo(88, 0); g.lineTo(64, 70); g.closePath(); g.fill();
+  g.fillStyle = '#c62828';                                   // gravata
+  g.beginPath(); g.moveTo(58, 6); g.lineTo(70, 6); g.lineTo(72, 58); g.lineTo(64, 70); g.lineTo(56, 58); g.closePath(); g.fill();
+  g.fillStyle = '#ffd54f'; g.fillRect(80, 40, 34, 22);       // crachá
+  g.fillStyle = '#1b1b1b'; g.font = 'bold 9px Arial'; g.textAlign = 'center'; g.fillText('FISCAL', 97, 55);
+}) });
+const suitMat = lit({ color: CFG.shooterColor });
+const skinMat = lit({ color: CFG.skinColor });
+const faceMat = lit({ map: canvasTex(64, 64, (g, w, h) => {
+  g.fillStyle = hex(CFG.skinColor); g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#1b1b1b'; g.lineWidth = 3;                 // óculos
+  g.strokeRect(8, 18, 20, 14); g.strokeRect(36, 18, 20, 14); g.beginPath(); g.moveTo(28, 24); g.lineTo(36, 24); g.stroke();
+  g.fillStyle = '#1b1b1b'; g.fillRect(15, 23, 6, 6); g.fillRect(43, 23, 6, 6);   // olhos
+  g.fillStyle = hex(CFG.hairColor); g.fillRect(18, 42, 28, 7); // bigode
+  g.fillStyle = '#8d4a3a'; g.fillRect(24, 52, 16, 3);          // boca séria
+}) });
+const hairMat = lit({ color: CFG.hairColor });
+const pantsMat = lit({ color: CFG.pantsColor });
+const boardMat = lit({ color: CFG.clipboardColor });
+const boardFace = lit({ map: canvasTex(64, 88, (g, w, h) => {
+  g.fillStyle = hex(CFG.clipboardColor); g.fillRect(0, 0, w, h);
+  g.fillStyle = '#ffffff'; g.fillRect(6, 10, w - 12, h - 16);
+  g.fillStyle = '#9e9e9e'; for (let i = 0; i < 6; i++) g.fillRect(12, 20 + i * 10, 30 + (i * 13) % 14, 3);
+  g.fillStyle = '#c62828'; g.font = 'bold 11px Arial'; g.fillText('AUTO', 14, 80);
+  g.fillStyle = '#757575'; g.fillRect(24, 4, 16, 8);         // presilha
+}) });
+const FG = {
+  leg: new THREE.BoxGeometry(0.22, 0.7, 0.26),
+  torso: new THREE.BoxGeometry(0.8, 0.8, 0.42),
+  arm: new THREE.BoxGeometry(0.18, 0.7, 0.22),
+  head: new THREE.BoxGeometry(0.42, 0.46, 0.42),
+  hair: new THREE.BoxGeometry(0.44, 0.12, 0.44),
+  board: new THREE.BoxGeometry(0.36, 0.48, 0.04),
+};
+function buildFiscal() {
+  const g = new THREE.Group();
+  const add = (geo, mat, x, y, z, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.x = rx; g.add(m); return m; };
+  add(FG.leg, pantsMat, -0.17, -0.55, 0);
+  add(FG.leg, pantsMat, 0.17, -0.55, 0);
+  add(FG.torso, [suitMat, suitMat, suitMat, suitMat, suitFront, suitMat], 0, 0.2, 0);
+  add(FG.arm, suitMat, -0.5, 0.15, 0);
+  add(FG.arm, suitMat, 0.5, 0.22, 0.14, -0.7);                // braço segurando a prancheta
+  add(FG.board, [boardMat, boardMat, boardMat, boardMat, boardFace, boardMat], 0.42, 0.2, 0.42, -0.25);
+  add(FG.head, [skinMat, skinMat, skinMat, skinMat, faceMat, skinMat], 0, 0.85, 0);
+  add(FG.hair, hairMat, 0, 1.1, 0);
+  return g;
+}
+
+// Diário Oficial: pilha de papel com a capa em pé, sempre de frente para você
+const pagesTex = canvasTex(128, 64, (g, w, h) => {
+  g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#c9c9bf'; for (let y = 2; y < h; y += 4) g.fillRect(0, y, w, 1);
+});
+const pagesMat = lit({ map: pagesTex });
+const dofCover = lit({ map: canvasTex(256, 192, (g, w, h) => {
+  g.fillStyle = '#f4f4ee'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#1b1b1b'; g.font = 'bold 26px Georgia, serif'; g.textAlign = 'center';
+  g.fillText('DIÁRIO OFICIAL', w / 2, 32, w - 16);
+  g.fillRect(10, 40, w - 20, 3);
+  g.font = 'bold 30px Arial'; g.fillStyle = '#c62828'; g.fillText('NOVA REGRA', w / 2, 80, w - 20);
+  g.font = '12px Georgia, serif'; g.fillStyle = '#424242';
+  g.fillText('revoga-se o disposto em contrário,', w / 2, 100);
+  g.fillText('exceto no que não se revoga', w / 2, 114);
+  g.fillStyle = '#9e9e9e';
+  for (let col = 0; col < 3; col++) for (let i = 0; i < 6; i++) g.fillRect(14 + col * 80, 126 + i * 10, 66 - (i * 17) % 20, 3);
+}) });
+const dofSide = lit({ color: CFG.dofSideColor });
+const slabGeo = new THREE.BoxGeometry(CFG.dofW, CFG.dofStackH / CFG.dofSlabs, CFG.dofD);
+const slabEdges = new THREE.EdgesGeometry(slabGeo);
+const coverGeo = new THREE.BoxGeometry(CFG.dofPageW, CFG.dofPageH, 0.06);
+const coverEdges = new THREE.EdgesGeometry(coverGeo);
+function buildDof() {
+  const g = new THREE.Group();
+  const r = CFG.generatorRadius, h = CFG.dofStackH / CFG.dofSlabs;
+  for (let i = 0; i < CFG.dofSlabs; i++) {
+    const m = new THREE.Mesh(slabGeo, [pagesMat, pagesMat, dofSide, dofSide, pagesMat, pagesMat]);
+    m.position.y = -r + h * (i + 0.5);
+    m.rotation.y = ((i * 37) % 7 - 3) * 0.03;                  // pilha meio torta
+    m.add(new THREE.LineSegments(slabEdges, outlineMat));
+    g.add(m);
+  }
+  const cover = new THREE.Mesh(coverGeo, [dofSide, dofSide, dofSide, dofSide, dofCover, dofSide]);
+  cover.position.set(0, -r + CFG.dofStackH + CFG.dofPageH / 2, 0);
+  cover.rotation.x = -0.12;
+  cover.add(new THREE.LineSegments(coverEdges, outlineMat));
+  g.add(cover);
+  return g;
+}
+
+// multa: bola de papel vermelho amassado (faces chapadas dão o amassado)
+const enemyShotGeo = new THREE.IcosahedronGeometry(CFG.enemyShotRadius, 1);
+const enemyShotMat = lit({ color: CFG.enemyShotColor, flatShading: true });
+const reflectedMat = lit({ color: CFG.reflectedColor, flatShading: true });
+
+// pisca ao levar tiro: troca o material de todas as partes e depois devolve
+function setFlash(obj, on) {
+  obj.traverse(o => {
+    if (!o.isMesh) return;
+    if (on) { if (!o.userData.mat) o.userData.mat = o.material; o.material = flashMat; }
+    else if (o.userData.mat) o.material = o.userData.mat;
+  });
+}
+const enemyShots = [];
+
+// gerador determinístico (mulberry32)
+function rng() {
+  rngState |= 0; rngState = rngState + 0x6D2B79F5 | 0;
+  let t = Math.imul(rngState ^ rngState >>> 15, 1 | rngState);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+
+// ---------------------------------------------------------------------------
+// som: tudo sintetizado, sem arquivo. O AudioContext só nasce num gesto do usuário.
+// ---------------------------------------------------------------------------
+const sfx = (() => {
+  let ac = null, master = null, noise = null;
+  const lastPlayed = Object.create(null);
+
+  function init() {
+    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+    ac = new AudioContext();
+    master = ac.createGain();
+    master.gain.value = CFG.volume;
+    master.connect(ac.destination);
+    noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+    const d = noise.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+
+  // at (opcional): posição no mundo; o som vem daquela direção (HRTF) e cai com a distância
+  // pitch (opcional): multiplica o tom (combo de coleta)
+  function play(name, at = null, pitch = 1) {
+    if (!ac) return;
+    const p = CFG.sfx[name];
+    const t = ac.currentTime;
+    if (t - (lastPlayed[name] ?? -1) < CFG.sfxMinGap) return;
+    lastPlayed[name] = t;
+    const j = (1 + (Math.random() - 0.5) * 2 * p.jitter) * pitch;
+
+    const g = ac.createGain();
+    g.gain.setValueAtTime(p.gain, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+    if (at) {
+      const pan = ac.createPanner();
+      pan.panningModel = 'HRTF';
+      pan.distanceModel = 'inverse';
+      pan.refDistance = CFG.sfxRefDist;
+      pan.rolloffFactor = CFG.sfxRolloff;
+      pan.setPosition(at.x, at.y, at.z);
+      g.connect(pan); pan.connect(master);
+    } else g.connect(master);
+
+    let src;
+    if (p.kind === 'noise') {
+      src = ac.createBufferSource();
+      src.buffer = noise;
+      const f = ac.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = p.freq * j; f.Q.value = p.q;
+      src.connect(f); f.connect(g);
+      src.start(t, Math.random() * 0.5);
+    } else {
+      src = ac.createOscillator();
+      src.type = p.wave;
+      src.frequency.setValueAtTime(p.from * j, t);
+      src.frequency.exponentialRampToValueAtTime(p.to * j, t + p.dur);
+      src.connect(g);
+      src.start(t);
+    }
+    src.stop(t + p.dur);
+  }
+
+  // ouvido = câmera. setPosition/setOrientation funcionam em Chrome e Firefox.
+  const fwd = new THREE.Vector3();
+  function listen(cam) {
+    if (!ac) return;
+    cam.getWorldDirection(fwd);
+    const L = ac.listener;
+    L.setPosition(cam.position.x, cam.position.y, cam.position.z);
+    L.setOrientation(fwd.x, fwd.y, fwd.z, 0, 1, 0);
+  }
+
+  // ---- trilha: agendador de semicolcheias com folga (padrão do Web Audio para tempo firme)
+  let bus = null, lowpass = null, timer = null, step16 = 0, nextNote = 0;
+  function ensureBus() {
+    if (bus) return;
+    lowpass = ac.createBiquadFilter(); lowpass.type = 'lowpass'; lowpass.frequency.value = ac.sampleRate / 2;
+    bus = ac.createGain(); bus.gain.value = CFG.musicVolume;
+    bus.connect(lowpass); lowpass.connect(master);
+  }
+  function tone(t, wave, f0, f1, dur, gain) {
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = wave;
+    o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(bus); o.start(t); o.stop(t + dur);
+  }
+  function hit(t, type, freq, dur, gain) {
+    const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    src.buffer = noise; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f); f.connect(g); g.connect(bus); src.start(t, Math.random() * 0.5); src.stop(t + dur);
+  }
+  function scheduleStep(i, t) {
+    const bar = Math.floor(i / 16) % CFG.musicRoots.length;
+    const root = CFG.musicRoots[bar], chord = CFG.musicChords[bar], st = i % 16, L = CFG.musicLayers;
+    const Wv = CFG.musicWaves;
+    if (time >= L.kick && st % 4 === 0) tone(t, 'sine', 150, 40, 0.25, 0.9);       // bumbo
+    if (st % 2 === 0) tone(t, Wv.bass, st % 4 ? root * 2 : root, st % 4 ? root * 2 : root, 0.18, CFG.musicBassGain); // baixo
+    if (time >= L.hat && st % 4 === 2) hit(t, 'highpass', 8000, 0.05, 0.25);        // chimbal
+    if (time >= L.snare && (st === 4 || st === 12)) hit(t, 'bandpass', 1800, 0.15, 0.5); // caixa
+    if (time >= L.arp && st % CFG.musicArpEvery === 0) {                             // arpejo
+      const f = root * 4 * Math.pow(2, chord[(st / CFG.musicArpEvery) % chord.length] / 12);
+      tone(t, Wv.arp, f, f, CFG.musicArpDur, CFG.musicArpGain);
+    }
+  }
+  function tick() {
+    const spb = 60 / CFG.bpm / 4;
+    while (nextNote < ac.currentTime + CFG.musicLookahead) { scheduleStep(step16, nextNote); nextNote += spb; step16++; }
+  }
+  function musicStart(fromZero) {
+    if (!ac) return;
+    ensureBus();
+    if (fromZero) step16 = 0;
+    if (timer) return;
+    nextNote = ac.currentTime + 0.05;
+    timer = setInterval(tick, CFG.musicTickMs);
+  }
+  function musicStop() { clearInterval(timer); timer = null; }
+  function musicLag(on) {
+    if (!lowpass) return;
+    lowpass.frequency.setTargetAtTime(on ? CFG.musicLagCutoff : ac.sampleRate / 2, ac.currentTime, 0.1);
+  }
+
+  return { init, play, listen, musicStart, musicStop, musicLag };
+})();
+
+// ---------------------------------------------------------------------------
+// efeitos: partículas num único Points com pool fixo, tremida, clarão, marca de acerto
+// ---------------------------------------------------------------------------
+const fx = (() => {
+  const N = CFG.particleMax;
+  const P = new Float32Array(N * 3);   // posições
+  const V = new Float32Array(N * 3);   // velocidades
+  const L = new Float32Array(N);       // vida restante (<= 0 = livre)
+  const HIDDEN_Y = -1e4;
+  for (let i = 0; i < N; i++) P[i * 3 + 1] = HIDDEN_Y;
+  const geo = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(P, 3);
+  attr.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', attr);
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({ color: CFG.particleColor, size: CFG.particleSize }));
+  points.frustumCulled = false;
+  scene.add(points);
+
+  let next = 0, alive = 0;
+  let trauma = 0, flash = 0, hitMark = 0;
+  let reduced = false;               // modo de efeitos reduzidos (tecla V)
+  const elCross = document.getElementById('cross');
+  const elFlash = document.getElementById('flash');
+
+  function burst(at) {
+    for (let k = 0; k < CFG.particleCount; k++) {
+      const i = next; next = (next + 1) % N;
+      if (L[i] <= 0) alive++;
+      // direção aleatória na esfera, puxada para cima
+      const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+      const s = CFG.particleSpeed * (0.4 + Math.random() * 0.6);
+      P[i * 3] = at.x; P[i * 3 + 1] = at.y; P[i * 3 + 2] = at.z;
+      V[i * 3] = Math.cos(a) * r * s; V[i * 3 + 1] = Math.abs(u) * s; V[i * 3 + 2] = Math.sin(a) * r * s;
+      L[i] = CFG.particleLife * (0.6 + Math.random() * 0.4);
+    }
+  }
+
+  function kill(at) {
+    burst(at);
+    trauma = Math.min(1, trauma + CFG.shakeKill);
+    hitMark = CFG.hitMarkTime;
+    sfx.play('kill');
+  }
+
+  function death() {
+    trauma = CFG.shakeDeath;
+    flash = CFG.deathFlash;
+    sfx.play('death');
+  }
+
+  // levou dano mas sobreviveu; o inimigo que encostou estoura sem dar feedback de abate
+  function hurt(at) {
+    burst(at);
+    trauma = Math.min(1, trauma + CFG.shakeHurt);
+    flash = Math.max(flash, CFG.hurtFlash);
+    sfx.play('hurt');
+  }
+
+  function clear() {
+    for (let i = 0; i < N; i++) { L[i] = 0; P[i * 3 + 1] = HIDDEN_Y; }
+    alive = 0; trauma = 0; flash = 0; hitMark = 0;
+    attr.needsUpdate = true;
+    elFlash.style.opacity = 0;
+    elCross.classList.remove('hit');
+  }
+
+  // simulação: só anda quando o jogo anda (pausado, congela)
+  function step(dt) {
+    if (alive > 0) {
+      for (let i = 0; i < N; i++) {
+        if (L[i] <= 0) continue;
+        L[i] -= dt;
+        if (L[i] <= 0) { P[i * 3 + 1] = HIDDEN_Y; alive--; continue; }
+        V[i * 3 + 1] -= CFG.particleGravity * dt;
+        P[i * 3] += V[i * 3] * dt; P[i * 3 + 1] += V[i * 3 + 1] * dt; P[i * 3 + 2] += V[i * 3 + 2] * dt;
+      }
+      attr.needsUpdate = true;
+    }
+    if (hitMark > 0) hitMark -= dt;
+    elCross.classList.toggle('hit', hitMark > 0);
+  }
+
+  // decaimento visual: roda sempre, para a morte terminar de tremer e apagar com o jogo parado
+  function decay(dt) {
+    trauma = Math.max(0, trauma - CFG.shakeDecay * dt);
+    if (flash > 0) {
+      flash = Math.max(0, flash - CFG.deathFlashDecay * dt);
+      elFlash.style.opacity = flash * (reduced ? CFG.reducedFlash : 1);
+    }
+  }
+
+  // aplica a tremida por cima da câmera já posicionada (trauma² deixa o fim mais suave)
+  function shake(cam) {
+    if (trauma <= 0) return;
+    const k = trauma * trauma * (reduced ? CFG.reducedShake : 1);
+    cam.position.x += (Math.random() - 0.5) * 2 * k * CFG.shakeMove;
+    cam.position.y += (Math.random() - 0.5) * 2 * k * CFG.shakeMove;
+    cam.position.z += (Math.random() - 0.5) * 2 * k * CFG.shakeMove;
+    cam.rotation.z = (Math.random() - 0.5) * 2 * k * CFG.shakeRot;
+  }
+
+  function setReduced(v) { reduced = v; }
+  function parry() { hitMark = CFG.hitMarkTime * 2; trauma = Math.min(1, trauma + CFG.shakeKill); }
+
+  return { kill, death, hurt, clear, step, decay, shake, setReduced, parry };
+})();
+
+// ---------------------------------------------------------------------------
+// orbes: munição e vida que o inimigo deixa ao morrer. Ir buscar é o que te faz se mexer.
+// Desenhadas num único InstancedMesh (uma chamada de desenho para todas).
+// ---------------------------------------------------------------------------
+const orbs = (() => {
+  const list = [];                    // { x, y, z, life, kind: 'ammo' | 'health' }
+  // crédito = moeda dourada em pé; certidão negativa = documento azul. Um InstancedMesh para cada.
+  const coinGeo = new THREE.CylinderGeometry(CFG.orbRadius, CFG.orbRadius, CFG.coinThickness, 20);
+  coinGeo.rotateX(Math.PI / 2);
+  const certTex = canvasTex(64, 88, (g, w, h) => {
+    g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
+    g.fillStyle = hex(CFG.orbHealthColor); g.fillRect(0, 0, w, 18);
+    g.fillStyle = '#ffffff'; g.font = 'bold 9px Arial'; g.textAlign = 'center'; g.fillText('CERTIDÃO', w / 2, 13);
+    g.strokeStyle = '#2e7d32'; g.lineWidth = 7;
+    g.beginPath(); g.moveTo(16, 50); g.lineTo(28, 64); g.lineTo(50, 34); g.stroke();
+  });
+  const meshes = {};
+  for (const [kind, geo, mat] of [
+    ['ammo', coinGeo, lit({ color: CFG.orbAmmoColor })],
+    ['health', new THREE.BoxGeometry(CFG.orbRadius * 1.8, CFG.orbRadius * 2.4, 0.04), lit({ map: certTex })],
+  ]) {
+    const m = new THREE.InstancedMesh(geo, mat, CFG.orbMax);
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    m.frustumCulled = false;
+    m.count = 0;
+    m.castShadow = true;
+    scene.add(m);
+    meshes[kind] = m;
+  }
+
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
+  const v = new THREE.Vector3(), s = new THREE.Vector3();
+
+  let lastPick = -1, combo = 0;
+
+  function drop(at, kind = 'ammo') {
+    if (list.length >= CFG.orbMax) list.shift();  // cheio: some a mais velha
+    const sx = (Math.random() - 0.5) * 2 * CFG.orbScatter, sz = (Math.random() - 0.5) * 2 * CFG.orbScatter;
+    list.push({ x: at.x + sx, y: CFG.orbHeight, z: at.z + sz, life: CFG.orbLife, kind });
+  }
+
+  function collect(o) {
+    if (o.kind === 'health') {
+      if (hp < maxHp()) hp++;
+      sfx.play('heal');
+    } else {
+      ammo = Math.min(CFG.ammoMax, ammo + CFG.ammoPerOrb * R.orbValue * (1 + UP.creditos * CFG.upCreditos));
+      gainXp(CFG.xpPerOrb);
+      decree.onCollect();
+      // pegar em sequência sobe o tom: recompensa passar por cima de um monte
+      combo = time - lastPick < CFG.pickupComboWindow ? Math.min(CFG.pickupComboMax, combo + 1) : 0;
+      lastPick = time;
+      sfx.play('pickup', null, 1 + combo * CFG.pickupComboStep);
+    }
+  }
+
+  // px, py, pz: centro do corpo do jogador; magnet: raio do ímã (DOWNLOAD aumenta)
+  function step(dt, px, py, pz, magnet) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const o = list[i];
+      o.life -= dt;
+      if (o.life <= 0) { list.splice(i, 1); continue; }
+      const dx = px - o.x, dy = py - o.y, dz = pz - o.z;
+      const d = Math.hypot(dx, dy, dz);
+      if (d < CFG.orbPickRadius) { collect(o); list.splice(i, 1); continue; }
+      if (d < magnet) {
+        const k = Math.min(d, CFG.orbMagnetSpeed * dt) / d;
+        o.x += dx * k; o.y += dy * k; o.z += dz * k;
+      }
+    }
+  }
+
+  function draw(t) {
+    const n = { ammo: 0, health: 0 };
+    for (const o of list) {
+      // pisca no fim da vida: em metade dos instantes não desenha
+      if (o.life < CFG.orbBlinkTime && Math.floor(o.life * 8) % 2 === 0) continue;
+      v.set(o.x, o.y + Math.sin(t * CFG.orbBobSpeed + o.x) * CFG.orbBobAmp, o.z);
+      e.set(0, t * CFG.orbSpin + o.x, 0);                     // gira em pé, como moeda
+      q.setFromEuler(e);
+      s.setScalar(1);
+      m4.compose(v, q, s);
+      meshes[o.kind].setMatrixAt(n[o.kind]++, m4);
+    }
+    for (const k in meshes) { meshes[k].count = n[k]; meshes[k].instanceMatrix.needsUpdate = true; }
+  }
+
+  function clear() { list.length = 0; for (const k in meshes) meshes[k].count = 0; lastPick = -1; combo = 0; }
+
+  return { drop, step, draw, clear };
+})();
+
+// ---------------------------------------------------------------------------
+// HUD
+// ---------------------------------------------------------------------------
+const $ = id => document.getElementById(id);
+const elTime = $('time'), elBest = $('best'), elSpeed = $('speed'), elAir = $('air'), elClock = $('clock');
+const elOverlay = $('overlay'), elTitle = $('title'), elMsg = $('msg'), elDelta = $('delta');
+
+const elHp = $('hp'), elAmmo = $('ammo');
+
+function showBest() { elBest.textContent = best > 0 ? 'recorde ' + best.toFixed(3) + ' s' : ''; }
+showBest();
+
+// vida e munição; só toca no DOM quando o texto muda
+let hudHp = '', hudAmmo = '', hudW = '', hudPatches = -1;
+const elW = $('wlevel'), elBuild = $('build');
+function showStatus() {
+  const h = '♥'.repeat(Math.max(0, hp)) + '♡'.repeat(Math.max(0, maxHp() - hp));
+  if (h !== hudHp) { elHp.textContent = hudHp = h; }
+  elHp.classList.toggle('blink', invuln > 0 && Math.floor(invuln * 10) % 2 === 0);
+  const a = String(Math.floor(ammo));
+  if (a !== hudAmmo) { elAmmo.textContent = hudAmmo = a; elAmmo.classList.toggle('low', ammo < CFG.ammoLowAt); }
+  const w = 'PATCH ' + (patches + 1) + ' · ' + Math.floor(xp) + '/' + nextCost() + ' créditos';
+  if (w !== hudW) elW.textContent = hudW = w;
+  if (patches !== hudPatches) {
+    hudPatches = patches;
+    elBuild.textContent = CFG.upgrades.filter(u => UP[u.id]).map(u => u.name + (UP[u.id] > 1 ? ' ×' + UP[u.id] : '')).join(' · ');
+  }
+}
+showStatus();
+
+// ângulo na tela de um ponto do mundo: 0 = na frente, positivo = sentido horário (direita)
+function screenAngle(x, z) {
+  const dx = x - pos.x, dz = z - pos.z;
+  const fwd = dx * -Math.sin(yaw) + dz * -Math.cos(yaw);
+  const right = dx * Math.cos(yaw) + dz * -Math.sin(yaw);
+  return Math.atan2(right, fwd);
+}
+
+// arco de dano (aponta para a origem e acompanha o giro), setas de projétil fora da vista, aviso central
+const hud = (() => {
+  const elDmg = $('dmg'), elWarns = $('warns'), elNotice = $('notice');
+  let dmgT = 0, dmgX = 0, dmgZ = 0, noticeT = 0;
+  const warnEls = [];
+  for (let i = 0; i < CFG.warnMax; i++) {
+    const d = document.createElement('div');
+    d.className = 'ring warn'; d.style.display = 'none';
+    elWarns.appendChild(d); warnEls.push(d);
+  }
+
+  function damage(from) { dmgT = CFG.dmgIndicatorTime; dmgX = from.x; dmgZ = from.z; }
+  // aviso central com legenda opcional; beep = false para os que já têm som próprio
+  const nMain = document.createElement('div'), nSub = document.createElement('div');
+  nSub.className = 'sub';
+  elNotice.append(nMain, nSub);
+  function notice(text, sub = '', beep = true) {
+    nMain.textContent = text; nSub.textContent = sub;
+    noticeT = CFG.noticeTime;
+    if (beep) sfx.play('notice');
+  }
+
+  // nome do inimigo mais perto do centro da mira
+  const elTag = document.getElementById('tag'), elPop = document.getElementById('airpop');
+  const fwd = new THREE.Vector3(), to = new THREE.Vector3();
+  let tagText = '', popT = 0;
+  function airPop() { popT = CFG.airPopTime; }
+  function target() {
+    camera.getWorldDirection(fwd);
+    let best = null, bestA = CFG.tagAngle;
+    for (const e of enemies) {
+      to.subVectors(e.mesh.position, camera.position);
+      if (to.length() > CFG.tagDist) continue;
+      const a = to.angleTo(fwd);
+      if (a < bestA) { bestA = a; best = e; }
+    }
+    const t = best ? best.name + ' · pid ' + best.pid + (best.hp > 1 ? ' · ' + best.hp + ' hp' : '') : '';
+    if (t !== tagText) elTag.textContent = tagText = t;
+  }
+
+  function clear() {
+    dmgT = 0; noticeT = 0; popT = 0;
+    elDmg.style.opacity = 0; elNotice.style.opacity = 0; elPop.style.opacity = 0;
+    for (const w of warnEls) w.style.display = 'none';
+  }
+
+  function step(dt) {
+    if (dmgT > 0) {
+      dmgT -= dt;
+      elDmg.style.opacity = Math.max(0, dmgT / CFG.dmgIndicatorTime);
+      elDmg.style.transform = `rotate(${screenAngle(dmgX, dmgZ)}rad)`;
+    }
+    if (noticeT > 0) {
+      noticeT -= dt;
+      elNotice.style.opacity = Math.min(1, Math.max(0, noticeT));  // some no último segundo
+    }
+    let n = 0;
+    for (const s of enemyShots) {
+      if (n >= CFG.warnMax) break;
+      const p = s.mesh.position;
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) > CFG.warnDist) continue;
+      const a = screenAngle(p.x, p.z);
+      if (Math.abs(a) < CFG.warnAngle) continue;   // está na vista: não precisa de seta
+      warnEls[n].style.display = '';
+      warnEls[n].style.transform = `rotate(${a}rad)`;
+      n++;
+    }
+    for (let i = n; i < warnEls.length; i++) warnEls[i].style.display = 'none';
+    target();
+    if (popT > 0) popT -= dt;
+    elPop.style.opacity = Math.max(0, popT / CFG.airPopTime);
+  }
+
+  return { damage, notice, clear, step, airPop };
+})();
+
+// glitch na tela ao levar dano (some no modo de efeitos reduzidos)
+function glitch() {
+  if (reducedFx) return;
+  const c = renderer.domElement;
+  c.classList.remove('glitch'); void c.offsetWidth; c.classList.add('glitch');
+  setTimeout(() => c.classList.remove('glitch'), CFG.glitchTime);
+}
+
+// relógio da história: 17:57 + tempo de partida
+const DEADLINE = CFG.clockDeadline - CFG.clockStart;   // segundos de partida até o fim do expediente
+function clockStr(t) {
+  const c = Math.floor(CFG.clockStart + t) % (24 * 3600);
+  const two = n => String(n).padStart(2, '0');
+  return two(Math.floor(c / 3600)) + ':' + two(Math.floor(c / 60) % 60) + ':' + two(c % 60);
+}
+let deadlineNoticed = false, runPid = 0;
+
+// o que matou: aparece na tela de morte
+const CAUSES = {
+  swarm: 'soterrado por notas fiscais',
+  shooter: 'encostou no fiscal',
+  generator: 'encostou no Diário Oficial',
+  shot: 'levou uma multa',
+  fall: 'caiu fora da planilha',
+  obligation: 'perdeu o prazo da obrigação acessória',
+};
+const elCause = $('cause'), elFxMode = $('fxmode');
+let recordNoticed = false;
+
+// efeitos reduzidos: lembrado entre partidas (é preferência, não progresso)
+let reducedFx = false;
+try { reducedFx = localStorage.getItem('enxame.reduzido') === '1'; } catch (e) {}
+function applyReduced() {
+  fx.setReduced(reducedFx);
+  elFxMode.textContent = 'V: efeitos reduzidos (' + (reducedFx ? 'ligado' : 'desligado') + ')';
+}
+applyReduced();
+
+// ---------------------------------------------------------------------------
+// patches: créditos coletados liberam a escolha de um upgrade (ver CFG.upgrades)
+// ---------------------------------------------------------------------------
+const weapon = () => ({
+  streamRate: CFG.streamRate * CFG.upCadencia ** UP.cadencia,
+  streamPellets: 1 + UP.grampos * CFG.upGrampos,
+  burstPellets: CFG.burstPellets + UP.concentrado * CFG.upConcentrado,
+});
+function gainXp(n) {
+  xp += n;
+  while (xp >= nextCost()) { xp -= nextCost(); granted++; upgrade.grant(); }
+}
+
+// escolha de patch: pausa o jogo e mostra 3 ofertas (teclas 1, 2, 3)
+const upgrade = (() => {
+  const el = document.getElementById('choice'), elOpts = el.querySelector('.opts');
+  let offers = null, pending = 0, seed = CFG.patchSeed;
+  function rnd() {                       // mulberry32 com semente própria: não mexe nas ondas
+    seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  }
+  function clear() { offers = null; pending = 0; seed = CFG.patchSeed; el.classList.add('hidden'); }
+  function grant() { pending++; if (!offers) open(); }
+  function open() {
+    const pool = CFG.upgrades.filter(u => UP[u.id] < u.max);
+    if (!pool.length) { pending = 0; return; }
+    offers = [];
+    while (offers.length < Math.min(CFG.patchChoices, pool.length)) {
+      const u = pool[Math.floor(rnd() * pool.length)];
+      if (!offers.includes(u)) offers.push(u);
+    }
+    elOpts.textContent = '';
+    offers.forEach((u, i) => {
+      const d = document.createElement('div');
+      d.className = 'opt';
+      const k = document.createElement('b'); k.textContent = i + 1;
+      const nm = document.createElement('strong'); nm.textContent = u.name;
+      const ds = document.createElement('span'); ds.textContent = u.desc;
+      const lv = document.createElement('i'); lv.textContent = (UP[u.id] + 1) + '/' + u.max;
+      d.append(k, nm, ds, lv);
+      elOpts.appendChild(d);
+    });
+    el.classList.remove('hidden');
+    sfx.play('levelup');
+  }
+  function choose(i) {
+    if (!offers || !offers[i]) return;
+    const u = offers[i];
+    UP[u.id]++; patches++;
+    if (u.id === 'certidao') hp = Math.min(maxHp(), hp + 1);
+    offers = null; el.classList.add('hidden');
+    hud.notice('PATCH: ' + u.name.toUpperCase(), u.desc, false);
+    sfx.play('powerup');
+    if (--pending > 0) open();
+  }
+  return { grant, choose, clear, isOpen: () => !!offers };
+})();
+
+// ---------------------------------------------------------------------------
+// carreira e metas: o que fica de uma partida para outra (só título e metas, nunca poder)
+// ---------------------------------------------------------------------------
+const rankIdx = t => { let k = 0; CFG.careerRanks.forEach(([s], i) => { if (t >= s) k = i; }); return k; };
+let goalsDone = new Set();
+try { goalsDone = new Set(JSON.parse(localStorage.getItem('malhafina.metas') || '[]')); } catch (e) {}
+let runRank = 0, goalsThisRun = [];
+function statValue(stat) {
+  if (stat === 'time') return time;
+  if (stat === 'noDamage') return time - stats.noDmgSince;
+  if (stat === 'kills') return kills;
+  if (stat === 'patches') return patches;
+  return stats[stat];
+}
+function checkGoals() {
+  for (const g of CFG.goals) {
+    if (goalsDone.has(g.id) || statValue(g.stat) < g.need) continue;
+    goalsDone.add(g.id);
+    goalsThisRun.push(g.text);
+    try { localStorage.setItem('malhafina.metas', JSON.stringify([...goalsDone])); } catch (e) {}
+    hud.notice('META CUMPRIDA', g.text, false);
+    sfx.play('levelup');
+  }
+}
+function careerText() {
+  const k = rankIdx(best), nx = CFG.careerRanks[k + 1];
+  return 'cargo: ' + CFG.careerRanks[k][1] + (nx ? ' · próximo: ' + nx[1] + ' (recorde de ' + nx[0] + ' s)' : ' · topo da carreira');
+}
+function goalsText() {
+  const open = CFG.goals.filter(g => !goalsDone.has(g.id)).slice(0, 2).map(g => '☐ ' + g.text);
+  return 'metas ' + goalsDone.size + '/' + CFG.goals.length + (open.length ? ' · ' + open.join(' · ') : ' · todas cumpridas');
+}
+function showCareer() { $('career').textContent = careerText(); $('goals').textContent = goalsText(); }
+showCareer();
+
+// ---------------------------------------------------------------------------
+// power-ups: um por vez, em hora e lugar fixos. Coluna de luz marca onde está.
+// ---------------------------------------------------------------------------
+const POWER_NAMES = { liminar: 'LIMINAR', lag: 'PRORROGAÇÃO', anistia: 'ANISTIA' };
+const POWER_SUBS = { liminar: 'a justiça te deixou imune', lag: 'tudo anda devagar, menos você', anistia: 'as notas foram perdoadas' };
+const power = (() => {
+  const active = { liminar: 0, lag: 0 };
+  let item = null, next = 0, idx = 0;
+  const group = new THREE.Group();
+  const core = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.18, 12, 32), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.12, CFG.powerupBeamHeight, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: CFG.powerupBeamOpacity, depthWrite: false })
+  );
+  beam.position.y = CFG.powerupBeamHeight / 2;
+  group.add(core, beam);
+  group.visible = false;
+  scene.add(group);
+  const elPower = document.getElementById('power');
+
+  function clear() {
+    item = null; next = CFG.powerupFirst; idx = 0;
+    for (const k in active) active[k] = 0;
+    group.visible = false;
+  }
+
+  function step(dt) {
+    for (const k in active) if (active[k] > 0) active[k] = Math.max(0, active[k] - dt);
+    if (time >= next) {
+      const kind = CFG.powerupOrder[idx % CFG.powerupOrder.length];
+      const [x, z] = CFG.powerupSpots[idx % CFG.powerupSpots.length];
+      idx++; next += CFG.powerupEvery;
+      item = { kind, x, z, life: CFG.powerupLife };
+      group.position.set(x, 0, z);
+      core.material.color.setHex(CFG.powerupColors[kind]);
+      beam.material.color.setHex(CFG.powerupColors[kind]);
+      group.visible = true;
+      sfx.play('powerspawn', { x, y: 1, z });
+      hud.notice(POWER_NAMES[kind] + ' disponível', 'siga a coluna de luz', false);
+    }
+    if (item) {
+      item.life -= dt;
+      const d = Math.hypot(pos.x - item.x, pos.y + 0.9 - CFG.powerupHeight, pos.z - item.z);
+      if (d < CFG.powerupPickRadius) {
+        if (item.kind === 'anistia') anistia();
+        else active[item.kind] = CFG[item.kind + 'Time'];
+        hud.notice(POWER_NAMES[item.kind], POWER_SUBS[item.kind], false);
+        sfx.play('powerup');
+        item = null; group.visible = false;
+      } else if (item.life <= 0) { item = null; group.visible = false; }
+    }
+  }
+
+  function draw(t) {
+    if (item) {
+      core.position.y = CFG.powerupHeight + Math.sin(t * CFG.orbBobSpeed) * CFG.orbBobAmp;
+      core.rotation.set(t * 2, t * 3, 0);
+      // pisca no fim, como as orbes
+      group.visible = !(item.life < CFG.orbBlinkTime && Math.floor(item.life * 8) % 2 === 0);
+    }
+    let txt = '';
+    for (const k in active) if (active[k] > 0) txt += POWER_NAMES[k] + ' ' + active[k].toFixed(1) + '  ';
+    if (elPower.textContent !== txt) elPower.textContent = txt;
+  }
+
+  // perdoa todas as notas fiscais (enxame) e some com as multas no ar
+  function anistia() {
+    for (let j = enemies.length - 1; j >= 0; j--) if (enemies[j].type === 'swarm') damageEnemy(j, enemies[j].hp, 1);
+    for (const s of enemyShots) scene.remove(s.mesh);
+    enemyShots.length = 0;
+  }
+
+  return { active, step, draw, clear };
+})();
+
+// ---------------------------------------------------------------------------
+// decretos: as regras mudam por decreto no meio da partida (ver CFG.decrees).
+// R guarda as regras em vigor; o resto do código lê R em vez de números fixos.
+// ---------------------------------------------------------------------------
+const RULES_DEFAULT = { streamCost: 1, burstCost: 1, airMult: CFG.airKillOrbMult, groundMult: 1, orbValue: 1, gravity: 1, enemySpeed: 1 };
+const R = { ...RULES_DEFAULT };
+const decree = (() => {
+  const el = document.getElementById('decree');
+  let idx = 0, next = 0, cur = null, phase = 'idle', endAt = 0, quest = null, shown = '';
+
+  function clear() {
+    Object.assign(R, RULES_DEFAULT);
+    idx = 0; next = CFG.decreeFirst; cur = null; phase = 'idle'; quest = null;
+    shown = ''; el.textContent = ''; el.classList.add('hidden');
+  }
+
+  function end() {
+    Object.assign(R, RULES_DEFAULT);
+    phase = 'idle'; quest = null;
+    next += CFG.decreeEvery;
+  }
+
+  function step(dt) {
+    if (phase === 'idle' && time >= next - CFG.decreeWarn) {
+      cur = CFG.decrees[idx % CFG.decrees.length]; idx++;
+      phase = 'warn';
+      sfx.play('stamp');
+    }
+    if (phase === 'warn' && time >= next) {
+      phase = 'active'; endAt = next + cur.dur * CFG.upLobby ** UP.lobby;
+      Object.assign(R, RULES_DEFAULT, cur.rules || {});
+      quest = cur.quest ? { need: cur.quest, got: 0 } : null;
+      hud.notice(cur.title, cur.text, false);
+      sfx.play('stamp');
+    }
+    if (phase === 'active') {
+      if (quest && quest.got >= quest.need) {
+        stats.quests++;
+        hud.notice('OBRIGAÇÃO ENTREGUE', 'até o próximo decreto', false);
+        sfx.play('levelup');
+        end();
+      } else if (time >= endAt) {
+        const failed = !!quest;
+        end();
+        if (failed) {
+          hud.notice('MULTA', 'perdeu o prazo da obrigação acessória', false);
+          hurtPlayer({ x: pos.x, y: pos.y + 1, z: pos.z + 1 }, 'obligation');
+        }
+      }
+    }
+    draw();
+  }
+
+  function draw() {
+    let t = '';
+    if (phase === 'warn') t = 'DIÁRIO OFICIAL · em vigor em ' + Math.ceil(next - time) + ' s\n' + cur.title + '\n' + cur.text;
+    else if (phase === 'active') {
+      t = 'EM VIGOR · ' + Math.ceil(endAt - time) + ' s\n' + cur.title + '\n' + cur.text;
+      if (quest) t += '\n' + quest.got + ' / ' + quest.need + ' créditos entregues';
+    }
+    if (t === shown) return;
+    shown = t;
+    el.textContent = t;
+    el.classList.toggle('hidden', !t);
+    el.classList.toggle('warn', phase === 'warn');
+  }
+
+  function onCollect() { if (quest) quest.got++; }
+
+  return { step, clear, onCollect };
+})();
+
+// ---------------------------------------------------------------------------
+// fluxo da partida
+// ---------------------------------------------------------------------------
+function reset() {
+  for (const s of shots) scene.remove(s.mesh);
+  for (const e of enemies) scene.remove(e.mesh);
+  for (const s of enemyShots) scene.remove(s.mesh);
+  shots.length = 0; enemies.length = 0; enemyShots.length = 0; waveIdx = 0; loopCycle = 0;
+  pos.set(0, 0, 0); vel.set(0, 0, 0);
+  yaw = 0; pitch = 0; onGround = true;
+  time = 0; nextSpawn = CFG.waves[0].t; rngState = CFG.seed;
+  mouseHeld = false; streamTimer = 0; burstReady = 0;
+  hp = CFG.maxHp; invuln = 0; ammo = CFG.ammoStart;
+  kills = 0; recordNoticed = false; xp = 0; patches = 0; granted = 0;
+  resetUp(); upgrade.clear(); jumpPressed = false; airJumps = 0;
+  Object.assign(stats, { reflects: 0, stomps: 0, quests: 0, generators: 0, noDmgSince: 0 });
+  runRank = rankIdx(best); goalsThisRun = [];
+  deadlineNoticed = false; runPid = 1000 + Math.floor(Math.random() * 30000);
+  power.clear();
+  decree.clear();
+  fx.clear();
+  orbs.clear();
+  hud.clear();
+  showStatus();
+  sfx.musicStart(true);
+  state = 'playing';
+  elOverlay.classList.add('hidden');
+}
+
+function die(cause) {
+  if (state !== 'playing') return;
+  const inciso = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][kills % 7];
+  elCause.textContent =
+    'AUTO DE INFRAÇÃO nº ' + runPid + '/2026 · ' + clockStr(time) + '\n' +
+    'motivo: ' + CAUSES[cause] + ' (art. ' + (100 + kills % 900) + ', § ' + (1 + kills % 5) + 'º, inciso ' + inciso + ')\n' +
+    'tempo de serviço ' + time.toFixed(3) + ' s · ' + kills + ' documentos processados · ' + patches + ' patches\n' +
+    (time >= DEADLINE ? 'você fez hora extra. não vai receber.' : 'o expediente nem tinha acabado.');
+  state = 'dead';
+  mouseHeld = false;
+  hp = 0; invuln = 0;
+  showStatus();
+  sfx.musicStop();
+  fx.death();
+  const prev = best;
+  if (time > best) {
+    best = time;
+    try { localStorage.setItem('enxame.best', String(best)); } catch (e) {}
+    showBest();
+    if (prev > 0) sfx.play('record');
+  }
+  elTitle.textContent = time.toFixed(3);
+  const promoted = rankIdx(best) > rankIdx(prev);
+  const k = rankIdx(best), nx = CFG.careerRanks[k + 1];
+  elDelta.textContent =
+    (promoted ? 'PROMOVIDO a ' + CFG.careerRanks[k][1] : 'cargo: ' + CFG.careerRanks[k][1]) +
+    (nx ? ' · faltam ' + Math.max(0, nx[0] - best).toFixed(1) + ' s de recorde para ' + nx[1] : ' · topo da carreira') +
+    (prev > 0 && time > prev ? ' · novo recorde +' + (time - prev).toFixed(3) : '');
+  $('career').textContent = goalsThisRun.length ? 'metas cumpridas agora: ' + goalsThisRun.join(' · ') : '';
+  $('goals').textContent = goalsText();
+  elMsg.textContent = 'AUTUADO · R para reiniciar';
+  elOverlay.classList.remove('hidden');
+}
+
+// ---------------------------------------------------------------------------
+// entrada
+// ---------------------------------------------------------------------------
+renderer.domElement.addEventListener('click', () => {
+  sfx.init();
+  if (locked) return;
+  // o Chrome recusa travar de novo logo depois de um Esc; sem o catch o clique parece morto
+  const req = renderer.domElement.requestPointerLock();
+  if (req && req.catch) req.catch(() => { elMsg.textContent = 'clique de novo'; });
+});
+document.addEventListener('pointerlockchange', () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  // menu, ou morto e com o mouse solto (Esc depois de morrer): clicar recomeça
+  if (locked && state !== 'playing') reset();
+  if (locked && state === 'playing') { elOverlay.classList.add('hidden'); sfx.musicStart(false); }
+  if (!locked && state === 'dead') elMsg.textContent = 'clique para recomeçar';
+  if (!locked && state === 'playing') {
+    mouseHeld = false;
+    sfx.musicStop();
+    elTitle.textContent = 'EM PAUSA PARA O CAFÉ';
+    elDelta.textContent = ''; elCause.textContent = ''; showCareer();
+    elMsg.textContent = 'clique para voltar';
+    elOverlay.classList.remove('hidden');
+  }
+});
+document.addEventListener('mousemove', e => {
+  if (!locked || state !== 'playing') return;
+  yaw -= e.movementX * CFG.sensitivity;
+  pitch -= e.movementY * CFG.sensitivity;
+  pitch = Math.max(-1.55, Math.min(1.55, pitch));
+});
+document.addEventListener('mousedown', e => {
+  if (e.button !== 0 || !locked || state !== 'playing' || upgrade.isOpen()) return;
+  mouseHeld = true; mouseDownAt = time; streamTimer = 0;
+});
+document.addEventListener('mouseup', e => {
+  if (e.button !== 0 || !mouseHeld) return;
+  mouseHeld = false;
+  if (upgrade.isOpen()) return;   // soltar durante a escolha de patch não dispara o concentrado
+  if (state === 'playing' && time - mouseDownAt < CFG.tapTime && time >= burstReady) {
+    const cost = CFG.burstAmmoCost * R.burstCost;
+    if (ammo < cost) { sfx.play('dry'); return; }
+    ammo -= cost;
+    burstReady = time + CFG.burstCooldown;
+    for (let i = 0; i < weapon().burstPellets; i++) fire(CFG.burstSpread, true);
+    sfx.play('burst');
+  }
+});
+addEventListener('keydown', e => {
+  keys[e.code] = true;
+  // sem o mouse preso o jogo não roda: recomeçar aí deixaria a tela congelada sem overlay
+  if (e.code === 'KeyR' && state !== 'menu' && locked) reset();
+  if (e.code === 'Space' && !e.repeat) jumpPressed = true;
+  const digit = { Digit1: 0, Digit2: 1, Digit3: 2, Numpad1: 0, Numpad2: 1, Numpad3: 2 }[e.code];
+  if (digit !== undefined && upgrade.isOpen()) upgrade.choose(digit);
+  if (e.code === 'KeyV') {
+    reducedFx = !reducedFx;
+    try { localStorage.setItem('enxame.reduzido', reducedFx ? '1' : '0'); } catch (err) {}
+    applyReduced();
+    if (state === 'playing') hud.notice(reducedFx ? 'efeitos reduzidos' : 'efeitos completos');
+  }
+  if (e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+// trocar de janela no meio de um WASD deixava a tecla presa
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// ---------------------------------------------------------------------------
+// arma
+// ---------------------------------------------------------------------------
+const tmpDir = new THREE.Vector3();
+function fire(spread, burst = false) {
+  camera.getWorldDirection(tmpDir);
+  tmpDir.x += (Math.random() - 0.5) * 2 * spread;
+  tmpDir.y += (Math.random() - 0.5) * 2 * spread;
+  tmpDir.z += (Math.random() - 0.5) * 2 * spread;
+  tmpDir.normalize();
+  const mesh = new THREE.Mesh(shotGeo, shotMat);
+  mesh.position.copy(camera.position).addScaledVector(tmpDir, 0.6);
+  mesh.position.y -= 0.15;
+  scene.add(mesh);
+  shots.push({
+    mesh,
+    // o tiro herda a velocidade do jogador: atirar correndo para frente alcança mais longe
+    vel: tmpDir.clone().multiplyScalar(CFG.shotSpeed).add(vel),
+    life: CFG.shotLife,
+    burst,                 // só o tiro concentrado rebate projétil
+  });
+}
+
+// ---------------------------------------------------------------------------
+// inimigos
+// swarm: corre reto no jogador. shooter: mantém distância e atira projétil lento.
+// generator: parado, solta enxame até morrer. As ondas saem de CFG.waves.
+// ---------------------------------------------------------------------------
+const ENEMY = {
+  swarm:     { build: buildNota,   y: () => 1.1,                 hp: () => 1,               radius: () => CFG.enemyRadius,     orbs: () => 1 },
+  shooter:   { build: buildFiscal, y: () => CFG.fiscalY,         hp: () => CFG.shooterHp,   radius: () => CFG.shooterRadius,   orbs: () => CFG.shooterOrbs },
+  generator: { build: buildDof,    y: () => CFG.generatorRadius, hp: () => CFG.generatorHp, radius: () => CFG.generatorRadius, orbs: () => CFG.generatorOrbs },
+};
+
+// arena retangular (a folha): pontos na borda e limites
+function edgePoint(a, inset) {
+  const c = Math.cos(a), sn = Math.sin(a);
+  const k = 1 / Math.max(Math.abs(c) / (CFG.arenaHalfW - inset), Math.abs(sn) / (CFG.arenaHalfD - inset));
+  return [c * k, sn * k];
+}
+function insideArena(x, z) { return Math.abs(x) <= CFG.arenaHalfW && Math.abs(z) <= CFG.arenaHalfD; }
+
+function spawnEnemy(type, x, z) {
+  if (enemies.length >= CFG.enemyMax) return;
+  const T = ENEMY[type];
+  const mesh = T.build();
+  mesh.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  const radius = T.radius();
+  mesh.position.set(x, T.y(), z);
+  scene.add(mesh);
+  enemies.push({
+    mesh, type, radius,
+    hp: T.hp(),
+    cd: type === 'generator' ? CFG.generatorFirstBirth : CFG.shooterFireEvery,
+    orbitDir: type === 'shooter' ? (rng() < 0.5 ? -1 : 1) : 0,  // atirador: sentido em que circula
+    charging: false,
+    flash: 0,
+    // só para a mira mostrar; Math.random não mexe na semente das ondas
+    name: CFG.enemyNames[type][Math.floor(Math.random() * CFG.enemyNames[type].length)],
+    pid: Math.floor(Math.random() * 0xffff).toString(16).padStart(4, '0'),
+  });
+}
+
+let waveIdx = 0, loopCycle = 0;
+
+function spawnWave() {
+  const W = CFG.waves;
+  const w = W[waveIdx];
+  const mult = 1 + loopCycle * CFG.waveLoopGrowth;
+  const count = n => Math.round((n || 0) * mult);
+  const TAU = Math.PI * 2;
+  const base = rng() * TAU;
+
+  // enxame: dividido entre "split" direções igualmente espaçadas
+  const split = w.split || 1, nSwarm = count(w.swarm);
+  for (let g = 0; g < split; g++) {
+    const ga = base + g * TAU / split;
+    const n = Math.floor(nSwarm / split) + (g < nSwarm % split ? 1 : 0);
+    for (let i = 0; i < n; i++) {
+      const a = ga + (rng() - 0.5) * CFG.waveSpread;
+      spawnEnemy('swarm', ...edgePoint(a, 1));
+    }
+  }
+  // atiradores do lado oposto; geradores de lado, mais para dentro
+  const nSh = count(w.shooter);
+  for (let i = 0; i < nSh; i++) {
+    const a = base + Math.PI + i * TAU / nSh;
+    spawnEnemy('shooter', ...edgePoint(a, 1));
+  }
+  const nGen = count(w.generator);
+  for (let i = 0; i < nGen; i++) {
+    const a = base + Math.PI / 2 + i * TAU / nGen;
+    spawnEnemy('generator', ...edgePoint(a, CFG.generatorInset));
+  }
+  // o aviso sonoro vem da direção principal da onda; o nome aparece na tela
+  const [wx, wz] = edgePoint(base, 1);
+  sfx.play('wave', { x: wx, y: 1, z: wz });
+  if (w.name) hud.notice(w.name, loopCycle > 0 ? w.sub + ' · hora extra nº ' + loopCycle : w.sub, false);
+
+  // próxima: segue a tabela; no fim, volta para waveLoopFrom mais cheia e mais rápida
+  let gap;
+  if (waveIdx + 1 < W.length) { gap = W[waveIdx + 1].t - w.t; waveIdx++; }
+  else { gap = CFG.waveLoopGap; waveIdx = CFG.waveLoopFrom; loopCycle++; }
+  nextSpawn += Math.max(CFG.spawnMin, gap * CFG.waveLoopTimeScale ** loopCycle);
+}
+
+// leva dano vindo de "from"; devolve true se morreu
+function hurtPlayer(from, cause) {
+  hud.damage(from);
+  if (--hp <= 0) { die(cause); return true; }
+  invuln = CFG.hurtInvuln + UP.advogado * CFG.upAdvogado;
+  stats.noDmgSince = time;
+  const dx = pos.x - from.x, dz = pos.z - from.z;
+  const d = Math.hypot(dx, dz) || 1;
+  vel.x += dx / d * CFG.hurtKnock;
+  vel.z += dz / d * CFG.hurtKnock;
+  vel.y = CFG.hurtLift; onGround = false;
+  fx.hurt(from);
+  glitch();
+  return false;
+}
+
+// tira vida do inimigo j; mult multiplica as orbes se morrer (abate no ar, projétil devolvido)
+function damageEnemy(j, dmg, mult) {
+  const e = enemies[j];
+  e.hp -= dmg;
+  if (e.hp > 0) {
+    setFlash(e.mesh, true); e.flash = CFG.hitFlashTime;
+    sfx.play('tink');
+    return;
+  }
+  fx.kill(e.mesh.position);
+  if (e.type === 'generator') stats.generators++;
+  if (mult > 1) hud.airPop();
+  const nOrbs = ENEMY[e.type].orbs() * mult;
+  for (let k = 0; k < nOrbs; k++) orbs.drop(e.mesh.position);
+  // vida por contagem de abates: igual para todo mundo, sem sorte
+  if (++kills % CFG.healthEveryKills === 0) orbs.drop(e.mesh.position, 'health');
+  scene.remove(e.mesh); enemies.splice(j, 1);
+}
+
+// dano em área (pisão em área, multa explosiva): junta os alvos antes, porque damageEnemy mexe na lista
+function areaDamage(at, radius, dmgFor, mult) {
+  const hit = enemies.filter(o => o.mesh.position.distanceTo(at) <= radius);
+  for (const o of hit) { const j = enemies.indexOf(o); if (j >= 0) damageEnemy(j, dmgFor(o), mult); }
+}
+
+// devolve o projétil para quem atirou (ou o atirador vivo mais perto; sem nenhum, volta reto)
+function reflectShot(s) {
+  let target = enemies.includes(s.owner) ? s.owner : null;
+  if (!target) {
+    let bd = Infinity;
+    for (const e of enemies) {
+      if (e.type !== 'shooter') continue;
+      const d = e.mesh.position.distanceToSquared(s.mesh.position);
+      if (d < bd) { bd = d; target = e; }
+    }
+  }
+  if (target) s.vel.subVectors(target.mesh.position, s.mesh.position).normalize();
+  else s.vel.normalize().negate();
+  s.vel.multiplyScalar(CFG.reflectSpeed);
+  s.reflected = true; s.life = CFG.enemyShotLife;
+  s.mesh.material = reflectedMat;
+  fx.parry();
+  sfx.play('parry');
+  stats.reflects++;
+}
+
+let chargingNow = 0;   // atiradores carregando neste frame (recontado em update)
+
+function updateShooter(e, dt, eSpeed) {
+  const m = e.mesh.position;
+  const dx = pos.x - m.x, dz = pos.z - m.z;
+  const d = Math.hypot(dx, dz) || 1;
+  const nx = dx / d, nz = dz / d;
+  // aproxima se longe, recua se perto, e sempre circula
+  let radial = 0;
+  if (d > CFG.shooterRange + CFG.shooterRangeSlack) radial = 1;
+  else if (d < CFG.shooterRange - CFG.shooterRangeSlack) radial = -1;
+  const sp = Math.min(CFG.shooterSpeed, eSpeed);
+  m.x += (nx * radial - nz * e.orbitDir * CFG.shooterOrbit) * sp * dt;
+  m.z += (nz * radial + nx * e.orbitDir * CFG.shooterOrbit) * sp * dt;
+  // não sai da arena
+  m.x = Math.max(-CFG.arenaHalfW + 1, Math.min(CFG.arenaHalfW - 1, m.x));
+  m.z = Math.max(-CFG.arenaHalfD + 1, Math.min(CFG.arenaHalfD - 1, m.z));
+
+  e.cd -= dt;
+  if (!e.charging && e.cd < CFG.shooterWindup) {
+    // fila: com atiradores demais carregando, este espera a vez (sem fogo cruzado impossível)
+    if (chargingNow >= CFG.shooterMaxCharging) e.cd = CFG.shooterWindup;
+    else { e.charging = true; chargingNow++; sfx.play('charge', m); }
+  }
+  const grow = e.charging ? 1 + (1 - Math.max(0, e.cd) / CFG.shooterWindup) * CFG.shooterWindupScale : 1;
+  e.mesh.scale.setScalar(grow);
+  if (e.charging && e.cd <= 0) {
+    e.cd = CFG.shooterFireEvery; e.charging = false;
+    // mira no corpo do jogador agora; quem se mexe desvia
+    const target = new THREE.Vector3(pos.x, pos.y + 0.9, pos.z);
+    const dir = target.sub(m).normalize();
+    const mesh = new THREE.Mesh(enemyShotGeo, enemyShotMat);
+    mesh.position.copy(m);
+    scene.add(mesh);
+    enemyShots.push({ mesh, owner: e, vel: dir.multiplyScalar(CFG.enemyShotSpeed), life: CFG.enemyShotLife, reflected: false });
+    sfx.play('spit', m);
+  }
+}
+
+function updateGenerator(e, dt) {
+  const m = e.mesh.position;
+  e.cd -= dt;
+  if (e.cd <= 0) {
+    e.cd = CFG.generatorEvery;
+    // filhotes nascem em volta, em posições fixas (sem rng: não desalinha a semente das ondas)
+    for (let k = 0; k < CFG.generatorBatch; k++) {
+      const a = k * Math.PI * 2 / CFG.generatorBatch;
+      const off = e.radius + CFG.enemyRadius;
+      spawnEnemy('swarm', m.x + Math.cos(a) * off, m.z + Math.sin(a) * off);
+    }
+    sfx.play('birth', m);
+  }
+  // incha logo depois de parir
+  const since = CFG.generatorEvery - e.cd;
+  e.mesh.scale.setScalar(1 + Math.max(0, 1 - since / CFG.generatorPulseTime) * CFG.generatorPulse);
+}
+
+// ---------------------------------------------------------------------------
+// movimento
+// ---------------------------------------------------------------------------
+function accelerate(wx, wz, wishSpeed, accelSpeed) {
+  const current = vel.x * wx + vel.z * wz;
+  const add = wishSpeed - current;
+  if (add <= 0) return;
+  const a = Math.min(accelSpeed, add);
+  vel.x += wx * a; vel.z += wz * a;
+}
+
+function movePlayer(dt) {
+  // direção desejada no plano, a partir do yaw
+  const f = (keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0);
+  const s = (keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0);
+  let wx = -Math.sin(yaw) * f + Math.cos(yaw) * s;
+  let wz = -Math.cos(yaw) * f - Math.sin(yaw) * s;
+  const wl = Math.hypot(wx, wz);
+  if (wl > 0) { wx /= wl; wz /= wl; }
+
+  // pular no mesmo frame em que toca o chão pula o atrito: é o que permite emendar pulos
+  if (onGround && keys.Space) { vel.y = CFG.jumpSpeed; onGround = false; jumpPressed = false; }
+  else if (!onGround && jumpPressed && airJumps > 0) { vel.y = CFG.jumpSpeed; airJumps--; }   // pulo duplo
+  jumpPressed = false;
+  const ms = CFG.maxSpeed * (1 + UP.cafe * CFG.upCafe);
+
+  if (onGround) {
+    const sp = Math.hypot(vel.x, vel.z);
+    if (sp > 0) {
+      const drop = Math.max(sp, CFG.stopSpeed) * CFG.friction * dt;
+      const k = Math.max(0, sp - drop) / sp;
+      vel.x *= k; vel.z *= k;
+    }
+    if (wl > 0) accelerate(wx, wz, ms, CFG.accel * ms * dt);
+  } else {
+    if (wl > 0) accelerate(wx, wz, CFG.airCap, CFG.accel * CFG.maxSpeed * dt);
+    vel.y -= CFG.gravity * R.gravity * dt;
+  }
+
+  pos.addScaledVector(vel, dt);
+
+  const inside = insideArena(pos.x, pos.z);
+  if (inside && pos.y <= 0 && vel.y <= 0 && pos.y > -0.6) {
+    pos.y = 0; vel.y = 0; onGround = true; airJumps = UP.pulo;
+  } else if (onGround && !inside) {
+    onGround = false;               // saiu da borda: cai
+  }
+  if (pos.y < CFG.fallDeathY) die('fall');
+}
+
+// ---------------------------------------------------------------------------
+// atualização
+// ---------------------------------------------------------------------------
+function update(dt) {
+  time += dt;
+  movePlayer(dt);
+  if (state !== 'playing') return;
+
+  power.step(dt);
+  decree.step(dt);
+  if (state !== 'playing') return;   // a multa de uma obrigação pode matar
+  const W = weapon();
+  // LAG: inimigos e projéteis deles andam em câmera lenta; você e o relógio não
+  const edt = power.active.lag > 0 ? dt * CFG.lagScale : dt;
+
+  // rajada
+  if (mouseHeld && time - mouseDownAt >= CFG.tapTime) {
+    streamTimer -= dt;
+    const rate = W.streamRate;
+    const cost = CFG.streamAmmoCost * R.streamCost;
+    while (streamTimer <= 0) {
+      if (ammo < cost) { sfx.play('dry'); streamTimer = rate; break; }
+      ammo -= cost;
+      for (let k = 0; k < W.streamPellets; k++) fire(CFG.streamSpread);
+      sfx.play('shot'); streamTimer += rate;
+    }
+  }
+  ammo = Math.min(CFG.ammoMax, ammo + CFG.ammoRegen * dt);
+  if (invuln > 0) invuln -= dt;
+  if (power.active.liminar > 0) invuln = Math.max(invuln, dt * 2);   // LIMINAR: imune
+
+  if (time >= nextSpawn) spawnWave();
+
+  // aviso único ao passar o recorde no meio da partida
+  if (!recordNoticed && best > 0 && time > best) { recordNoticed = true; hud.notice('NOVO RECORDE'); sfx.play('record'); }
+  const rk = rankIdx(time);
+  if (rk > runRank) { runRank = rk; hud.notice('PROMOVIDO', 'agora você é ' + CFG.careerRanks[rk][1], false); sfx.play('record'); }
+  checkGoals();
+  if (!deadlineNoticed && time >= DEADLINE) { deadlineNoticed = true; hud.notice('18:00 · FIM DO EXPEDIENTE', 'hora extra não remunerada. continue.', false); sfx.play('record'); }
+
+  // inimigos
+  const eSpeed = Math.min(CFG.enemyMaxSpeed, CFG.enemyBaseSpeed + time * CFG.enemySpeedGain) * R.enemySpeed;
+  const px = pos.x, py = pos.y + 1, pz = pos.z;
+  chargingNow = 0;
+  for (const e of enemies) if (e.charging) chargingNow++;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (!e) continue;                  // um dano em área pode ter encurtado a lista
+    const m = e.mesh.position;
+    if (e.type === 'shooter') updateShooter(e, edt, eSpeed);
+    else if (e.type === 'generator') updateGenerator(e, edt);
+    else {
+      const dx = px - m.x, dz = pz - m.z;
+      const d = Math.hypot(dx, dz) || 1;
+      m.x += dx / d * eSpeed * edt;
+      m.z += dz / d * eSpeed * edt;
+    }
+    if (e.type === 'shooter') e.mesh.lookAt(px, m.y, pz);
+    else if (e.type === 'generator') e.mesh.lookAt(px, m.y, pz);   // a capa sempre de frente
+    else { e.mesh.rotation.x += edt * 3; e.mesh.rotation.y += edt * 2; }
+    if (e.flash > 0 && (e.flash -= dt) <= 0) setFlash(e.mesh, false);
+    const dx = px - m.x, dy = py - m.y, dz = pz - m.z;
+    if (dx * dx + dy * dy + dz * dz >= (e.radius + 0.45) ** 2) continue;
+    // pisão: caindo e com o corpo acima do inimigo. Esmaga (gerador só apanha) e devolve o pulo.
+    // Vale mesmo invulnerável.
+    if (vel.y < 0 && dy > CFG.stompMinAbove) {
+      vel.y = CFG.stompBounce; onGround = false;
+      sfx.play('stomp');
+      stats.stomps++;
+      const at = m.clone();
+      damageEnemy(i, e.type === 'generator' ? CFG.stompGeneratorDamage : e.hp, R.airMult);
+      if (UP.pisao) areaDamage(at, CFG.upPisaoRadius * UP.pisao, o => o.type === 'generator' ? CFG.stompGeneratorDamage : o.hp, R.airMult);
+      continue;
+    }
+    // invulnerável depois de um dano: o inimigo atravessa
+    if (invuln > 0) continue;
+    // o inimigo que encostou estoura sem deixar orbe; o gerador aguenta e só te empurra
+    if (e.type !== 'generator') { scene.remove(e.mesh); enemies.splice(i, 1); }
+    if (hurtPlayer(m, e.type)) return;
+  }
+
+  // projéteis inimigos (e os que você devolveu)
+  for (let i = enemyShots.length - 1; i >= 0; i--) {
+    const s = enemyShots[i];
+    const sdt = s.reflected ? dt : edt;
+    s.mesh.position.addScaledVector(s.vel, sdt);
+    s.life -= sdt;
+    const p = s.mesh.position;
+    let gone = s.life <= 0 || p.y < 0;
+    if (s.reflected) {
+      for (let j = enemies.length - 1; j >= 0 && !gone; j--) {
+        const e = enemies[j];
+        if (e.mesh.position.distanceToSquared(p) < (e.radius + CFG.enemyShotRadius) ** 2) {
+          damageEnemy(j, CFG.reflectDamage, CFG.reflectOrbMult);
+          if (UP.explode) areaDamage(p.clone(), CFG.upExplodeRadius * UP.explode, () => CFG.reflectDamage, CFG.reflectOrbMult);
+          gone = true;
+        }
+      }
+      if (gone) { scene.remove(s.mesh); enemyShots.splice(i, 1); }
+      continue;
+    }
+    const dx = px - p.x, dy = py - p.y, dz = pz - p.z;
+    const hit = invuln <= 0 && dx * dx + dy * dy + dz * dz < (CFG.enemyShotRadius + 0.45) ** 2;
+    if (hit || gone) {
+      scene.remove(s.mesh); enemyShots.splice(i, 1);
+      if (hit && hurtPlayer(p, 'shot')) return;
+    }
+  }
+
+  orbs.step(dt, pos.x, pos.y + 0.9, pos.z, CFG.orbMagnetRadius * (1 + UP.ima * CFG.upIma));
+
+  // tiros
+  const reflect2 = (CFG.enemyShotRadius + CFG.shotRadius + CFG.reflectHitRadius) ** 2;
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const sh = shots[i];
+    const sp = sh.mesh.position;
+    sp.addScaledVector(sh.vel, dt);
+    sh.life -= dt;
+    let dead = sh.life <= 0 || sp.y < 0;
+    // tiro concentrado acerta projétil do atirador: devolve para quem atirou
+    if (!dead && sh.burst) {
+      for (const s of enemyShots) {
+        if (s.reflected || s.mesh.position.distanceToSquared(sp) >= reflect2) continue;
+        reflectShot(s);
+        dead = true;
+        break;
+      }
+    }
+    if (!dead) {
+      for (let j = enemies.length - 1; j >= 0; j--) {
+        const e = enemies[j];
+        if (e.mesh.position.distanceToSquared(sp) < (e.radius + CFG.shotRadius) ** 2) {
+          damageEnemy(j, 1, onGround ? R.groundMult : R.airMult);
+          dead = true;
+          break;
+        }
+      }
+    }
+    if (dead) { scene.remove(sh.mesh); shots.splice(i, 1); }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// loop
+// ---------------------------------------------------------------------------
+const clock = new THREE.Clock();
+let lastLag = false;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  if (state === 'playing' && locked && !upgrade.isOpen()) {
+    update(dt);
+    elTime.textContent = time.toFixed(3);
+  }
+  if (locked) { fx.step(dt); hud.step(dt); }
+  fx.decay(dt);
+  orbs.draw(time);
+  power.draw(time);
+  const lagOn = power.active.lag > 0;
+  if (lagOn !== lastLag) { lastLag = lagOn; sfx.musicLag(lagOn); }
+  showStatus();
+
+  camera.position.set(pos.x, pos.y + CFG.eyeHeight, pos.z);
+  camera.rotation.y = yaw;
+  camera.rotation.x = pitch;
+  camera.rotation.z = 0;
+  fx.shake(camera);
+  sfx.listen(camera);
+
+  const sp = Math.hypot(vel.x, vel.z);
+  const fov = CFG.fovBase + Math.max(0, sp - CFG.maxSpeed) * CFG.fovSpeedGain;
+  if (Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov += (fov - camera.fov) * Math.min(1, dt * 8);
+    camera.updateProjectionMatrix();
+  }
+  elSpeed.textContent = sp.toFixed(1) + ' m/s';
+  elSpeed.classList.toggle('fast', sp > CFG.maxSpeed + CFG.fastMargin);
+  const bonus = state === 'playing' ? (onGround ? R.groundMult : R.airMult) : 1;
+  const airTxt = bonus > 1 ? (onGround ? 'NO CHÃO' : 'NO AR') + ' · créditos x' + bonus : '';
+  if (elAir.textContent !== airTxt) { elAir.textContent = airTxt; elAir.classList.toggle('hidden', !airTxt); }
+  if (state === 'playing' && locked) elClock.textContent = clockStr(time);
+
+  composer.render();
+}
+frame();
+</script>
+</body>
+</html>
