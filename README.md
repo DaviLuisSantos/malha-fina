@@ -65,6 +65,7 @@ Tudo fica no `index.html`. O bloco `CFG` no topo do script concentra o "feel":
 | `enemyBaseSpeed`, `enemySpeedGain`, `enemyMaxSpeed` | pressão das notas ao longo do tempo |
 | `waves` | **tabela de ondas**: em que segundo vem cada onda, quantos de cada inimigo, de quantas direções, nome e legenda |
 | `waveLoopFrom`, `waveLoopGrowth`, `waveLoopTimeScale`, `waveLoopGap`, `spawnMin` | depois da tabela: repete mais cheia e mais rápida ("hora extra nº N") até a partida acabar |
+| `minister`, `president`, `bossInset` | **chefes**: traços (`look`), vida, tamanho, distância, cadência, leque de multas, medida provisória, texto ao cair |
 | `generator*` | Diário Oficial: vida, distância do centro, ritmo e tamanho das publicações |
 | `shooter*`, `enemyShot*`, `shooterMaxCharging` | fiscal: vida, distância que mantém, cadência, aviso antes da multa, velocidade da multa, quantos carregam ao mesmo tempo |
 | `maxHp`, `hurtInvuln`, `hurtKnock`, `hurtLift` | vida, invulnerabilidade e empurrão ao levar dano |
@@ -94,6 +95,8 @@ Elenco:
 - **notas fiscais** (DANFE: papel com cabeçalho laranja, código de barras e contorno escuro): correm até você girando
 - **fiscal** (bonequinho de terno azul-marinho, gravata, crachá, óculos, bigode e prancheta): mantém ~15 m, circula, sempre de frente para você, cresce antes de aplicar uma **multa** (bola de papel vermelho amassado, cor exclusiva); a multa pode ser devolvida com o concentrado
 - **Diário Oficial** (pilha torta de papel com a capa "NOVA REGRA" em pé, sempre de frente): parado, publica 2 notas a cada 3 s até ser derrubado; prioridade de alvo
+- **Ministro da Fazenda** (sub-chefe, 52 s, onda PACOTE FISCAL): alto e magro, cabelo escuro com entradas e têmporas grisalhas, terno e gravata azuis, pacote fiscal na mão; 24 hp, leque de 3 multas
+- **Presidente** (chefe, 100 s, onda CADEIA NACIONAL): baixo e largo, barba branca cheia, careca com coroa grisalha, sobrancelha grossa, sorriso, gravata vermelha e faixa verde e amarela; 60 hp, leque de 5 multas e a cada 5 s assina uma medida provisória (3 notas em volta dele). Chefes têm barra de vida no topo, não estouram ao encostar, pisão tira 5, um de cada vivo por vez e não multiplicam na hora extra. Caricaturas por traços (`look` no `CFG`), sem citar nome
 - **créditos** (moeda dourada): munição, e atualizam o sistema (v1–v4); **certidão negativa** (documento azul com check): recupera 1 vida a cada 25 abates
 
 Feito:
@@ -133,6 +136,7 @@ Domingo
 Depois da jam
 - [ ] mais decretos (a lista é só dados em `CFG.decrees`)
 - [ ] replay/ranking
+- [ ] jogar contra os chefes e ajustar vida/leque (`CFG.minister`, `CFG.president`); testado só em headless
 
 Fora do escopo: fases, mais armas, menu, placar online, build, framework, testes.
 
